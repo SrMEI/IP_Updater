@@ -1,0 +1,60 @@
+Laboratorio real ejecutado: 26-11-2026
+Host: Windows con VirtualBox 7.1.4 y Vagrant 2.4.9
+VM: bento/debian-13, Debian 13 (Trixie), systemd
+Proveedor: VirtualBox
+Red: NAT/DHCP de VirtualBox
+Acceso anfitron: HTTP 127.0.0.1:8080
+
+Prueba A - instalacion funcional
+PASS: 9 pruebas, 0 fallos
+MariaDB activa, Apache activo, WordPress instalado, Moodle instalado,
+DB_HOST WordPress=localhost, dbhost Moodle=localhost y MariaDB local accesible.
+
+Prueba B - credenciales
+PASS: contraseña incorrecta rechazada
+PASS: contraseña correcta aceptada
+
+Prueba V15 - instalacion interactiva
+PASS: V15 instalado mediante menu Whiptail
+PASS: /etc/update-ip-webapp.conf creado
+PASS: permisos 600
+PASS: servicio habilitado
+PASS: informe /root/diagnostico_ip_webapp.txt creado
+PASS: WordPress DB_HOST=localhost
+PASS: Moodle dbhost=localhost
+PASS: diagnostico sin errores criticos
+
+Prueba actualizacion
+PASS: 5 pruebas, 0 fallos
+
+Prueba cambio IP
+PASS: 6 pruebas, 0 fallos
+IP observada: dirección NAT privada de la VM (valor omitido).
+WordPress y Moodle apuntan a la IP actual.
+Las conexiones SQL siguen usando localhost.
+
+Prueba desinstalacion
+PASS: 6 pruebas, 0 fallos
+Se conservaron WordPress, Moodle, bases de datos y backups.
+
+Incidencias resueltas
+- debian/trixie64 no publico proveedor VirtualBox; se uso bento/debian-13.
+- Conflicto de DHCP host-only; se uso la interfaz NAT/DHCP.
+- Moodle 4.5 no soportaba PHP 8.4 de Debian 13; se uso Moodle 5.1.
+- URL antigua stable405 sustituida por stable501.
+- Algunos scripts tenian CRLF; se normalizaron a LF.
+- config.php parcial de Moodle se limpio junto con su base y /var/moodledata.
+- Snapshot estado-inicial creado y restaurado despues de la prueba destructiva.
+
+Pruebas ampliadas ejecutadas: 26-11-2026
+PASS: bash -n de V15 y todos los scripts de pruebas dentro de Debian 13.
+PASS: Prueba B real con contraseña incorrecta en Whiptail.
+PASS: Recuperacion de credenciales permitio continuar con la contraseña correcta.
+PASS: Instalacion V15 completa desde el menu interactivo.
+PASS: Actualizacion desde version anterior recupero usuario/contraseña validados.
+PASS: Actualizacion reinstalo V15 y conservo backups y aplicaciones.
+PASS: Diagnostico termino con "sin errores desde DENTRO de la maquina".
+PASS: DB_HOST de WordPress y dbhost de Moodle confirmados como localhost.
+PASS: Desinstalacion conserva WordPress, Moodle, bases y backups.
+PASS: Snapshot pruebas-ampliadas-antes restaurado y VM reiniciada.
+PASS: Estado limpio confirmado: sin /etc/update-ip-webapp.conf y aplicaciones presentes.
