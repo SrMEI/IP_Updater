@@ -1,0 +1,6 @@
+.env
+.vagrant/
+logs/*.log
+*.swp
+*~
+/private/
