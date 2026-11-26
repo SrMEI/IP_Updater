@@ -1,0 +1,39 @@
+Prueba real de migracion V5#3 -> V15
+Fecha: 2026-11-26
+VM: Debian 13 Trixie, VirtualBox, systemd
+
+Preparacion
+- Se ejecuto primero una copia de laboratorio del actualizador_de_IP-V5#3.sh.
+- El original actualizador_de_IP-V5#3.sh se mantuvo intacto.
+- La copia de laboratorio solo adapto IFACE, WP_CONFIG y credenciales ficticias.
+- V5#3 instalo y habilito update-ip-webapp.service.
+- El servicio generado /usr/local/bin/update_ip_webapp.sh contiene DB_USER, DB_PASS y DB_HOST como asignaciones literales.
+- V5#3 no crea /etc/update-ip-webapp.conf.
+
+Migracion
+- Se ejecuto V15 y se selecciono "Actualizar desde una version anterior".
+- V15 detecto la instalacion anterior por sus rutas de servicio.
+- V15 mostro "Credenciales recuperadas" al leer el script de servicio.
+- V15 valido SQL local y mostro la confirmacion de reinstalacion.
+- Se confirmo la migracion.
+- Resultado: desinstalacion antigua y reinstalacion V15 completadas con [OK].
+
+Verificaciones despues de migrar
+- bash -n de V15 y scripts de prueba: PASS.
+- Instalacion y aplicaciones: 9 PASS, 0 FAIL.
+- Credenciales incorrectas/correctas: ambas respuestas correctas.
+- Configuracion V15 y servicio systemd: 5 PASS, 0 FAIL.
+- Actualizacion de URL e invariancia de localhost: 6 PASS, 0 FAIL.
+- Diagnostico: sin errores criticos.
+- DB_HOST WordPress y $CFG->dbhost Moodle: localhost.
+
+La contraseña de la VM era ficticia y se omite de este informe.
+
+Prueba adicional: credencial antigua incorrecta
+- Se repuso una instalacion V5#3 sin /etc/update-ip-webapp.conf.
+- Se cambio la contraseña literal del script generado a una contraseña ficticia incorrecta, manteniendo el formato entre comillas de V5#3.
+- V15 recupero la asignacion y rechazo la conexion SQL antes de retirar V5#3.
+- V15 ofrecio volver a introducir usuario y contraseña.
+- Se introdujo la contraseña correcta de laboratorio y SQL fue validado.
+- La reinstalacion V15 termino con [OK].
+- Verificacion posterior: aplicaciones 9 PASS, configuracion/servicio 5 PASS y diagnostico sin errores criticos.
