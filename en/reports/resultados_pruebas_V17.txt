@@ -1,0 +1,21 @@
+V17 lab validation: 2026-11-26
+Environment: Windows, VirtualBox, Vagrant, Debian 13 (bento/debian-13), systemd.
+
+Preparation
+- Clean provisioning completed: MariaDB, Apache, WordPress, and Moodle installed.
+- Second provisioning completed while preserving existing Moodle configuration.
+- V17 installer run from the interactive menu.
+- bash -n: installer, provisioning, archived versions, and all tests: PASS.
+
+Automated tests
+- Applications and SQL connection: 9 PASS, 0 FAIL.
+- Incorrect/correct credentials: both responses as expected.
+- Service status and installed configuration: 5 PASS, 0 FAIL.
+- Replaced old WordPress and Moodle URLs with the current IP: 6 PASS, 0 FAIL.
+- Uninstalled the updater while preserving applications, databases, and backups:
+  6 PASS, 0 FAIL.
+
+Overall result: every test run completed successfully.
+A snapshot was created before the uninstallation test. The test VM was shut
+down and deleted afterward. Temporary passwords and the VM IP are omitted;
+individual logs are not published.

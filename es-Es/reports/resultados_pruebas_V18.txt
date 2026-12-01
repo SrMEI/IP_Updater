@@ -1,0 +1,29 @@
+Resultados de pruebas - Actualizador de IP V18
+
+Entorno
+- Host Windows con VirtualBox y Vagrant.
+- Máquina de pruebas Debian 13 con Apache, PHP, MariaDB, WordPress y Moodle.
+
+Validaciones
+- Sintaxis Bash de los scripts de ambas versiones: correcta.
+- Validación de ambos proyectos Vagrant: correcta.
+- Instalación inicial desde el menú: correcta.
+- Actualización desde el menú con una instalación existente: correcta.
+- Actualización iniciada desde el ejecutable instalado: correcta; el ejecutable
+  de mantenimiento permanece disponible tras reinstalar.
+- Reinstalación limpia: correcta; se conservaron WordPress, Moodle, sus bases
+  de datos y el directorio de copias de seguridad.
+
+Suite de integración
+- Instalación y servicios: 9 comprobaciones correctas.
+- Validación de credenciales SQL: 2 comprobaciones correctas.
+- Estado del actualizador: 5 comprobaciones correctas.
+- Retención de copias de seguridad: 2 comprobaciones correctas.
+- Indicación del portapapeles de Guest Additions: 2 comprobaciones correctas.
+- Cambio de URL a la IP actual: 6 comprobaciones correctas.
+
+Resultado global: 26 comprobaciones correctas, 0 fallidas.
+
+La prueba destructiva de desinstalación no forma parte del runner y no se
+ejecutó durante esta validación. La máquina virtual de pruebas se eliminó al
+finalizar.

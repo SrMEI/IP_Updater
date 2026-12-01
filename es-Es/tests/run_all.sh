@@ -6,6 +6,8 @@ for test in \
   test_instalacion.sh \
   test_credenciales.sh \
   test_actualizacion.sh \
+  test_retencion_backups.sh \
+  test_portapapeles_guest_additions.sh \
   test_cambio_ip.sh
 do
   echo "===== $test ====="

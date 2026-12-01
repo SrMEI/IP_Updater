@@ -1,0 +1,43 @@
+Real V5#3 to V15 migration test
+Date: 2026-11-26
+VM: Debian 13 Trixie, VirtualBox, systemd
+
+Preparation
+- First ran a lab copy of the actualizador_de_IP-V5#3.sh updater.
+- Kept the original actualizador_de_IP-V5#3.sh unchanged.
+- The lab copy only adapted IFACE, WP_CONFIG, and dummy credentials.
+- V5#3 installed and enabled update-ip-webapp.service.
+- The generated service script /usr/local/bin/update_ip_webapp.sh contains
+  DB_USER, DB_PASS, and DB_HOST as literal assignments.
+- V5#3 does not create /etc/update-ip-webapp.conf.
+
+Migration
+- Ran V15 and selected "Update from an earlier version".
+- V15 detected the previous installation by its service paths.
+- V15 displayed "Credentials recovered" after reading the service script.
+- V15 validated local SQL and displayed the reinstall confirmation.
+- Confirmed the migration.
+- Result: old uninstallation and V15 reinstallation both completed with [OK].
+
+Post-migration checks
+- bash -n for V15 and test scripts: PASS.
+- Installation and applications: 9 PASS, 0 FAIL.
+- Incorrect/correct credentials: both responses were as expected.
+- V15 configuration and systemd service: 5 PASS, 0 FAIL.
+- URL update and localhost invariance: 6 PASS, 0 FAIL.
+- Diagnostics: no critical errors.
+- WordPress DB_HOST and Moodle $CFG->dbhost: localhost.
+
+The VM password was fictitious and is omitted from this report.
+
+Additional test: incorrect old credential
+- Restored a V5#3 installation without /etc/update-ip-webapp.conf.
+- Changed the generated script's literal password to an incorrect fictitious
+  password, retaining V5#3's quoted format.
+- V15 recovered the assignment and rejected the SQL connection before
+  removing V5#3.
+- V15 offered to re-enter the username and password.
+- Entered the correct lab password and SQL was validated.
+- V15 reinstallation finished with [OK].
+- Post-check: applications 9 PASS, configuration/service 5 PASS, and
+  diagnostics without critical errors.

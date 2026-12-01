@@ -1,7 +1,7 @@
 # Manual de usuario: laboratorio del Actualizador de IP
 
 Este manual explica cómo preparar y utilizar el laboratorio del Actualizador
-de IP V17 en una máquina virtual Debian 13. Los espacios entre corchetes son
+de IP V18 en una máquina virtual Debian 13. Los espacios entre corchetes son
 propuestas para que añadas tus propias fotografías.
 
 ## 1. Qué vas a probar
@@ -75,20 +75,26 @@ vagrant snapshot list
 
 **[Fotografía 7: Snapshot visible en Vagrant o VirtualBox.]**
 
-## 6. Ejecutar el Actualizador V17
+## 6. Ejecutar el Actualizador V18
 
 En la VM, ejecuta el instalador como administrador:
 
 ```bash
-sudo bash /usr/local/src/actualizador_de_IP-V17.sh
+sudo bash /usr/local/src/actualizador_de_IP.sh
 ```
 
-El menú permite instalar desde cero, actualizar una versión anterior, borrar
-el actualizador o salir. La opción de actualización valida las credenciales
-recuperadas antes de retirar la versión previa.
+El menú principal permite instalar o borrar el actualizador. Si detecta una
+instalación anterior, ofrece actualizar conservando sus credenciales y backups,
+o eliminar el actualizador e instalarlo desde cero. En ambos casos las
+aplicaciones, sus bases de datos y los backups se conservan; las credenciales
+se validan antes de retirar la instalación anterior.
 
-**[Fotografía 8: Menú principal del Actualizador V17.]**
+**[Fotografía 8: Menú principal del Actualizador V18.]**
 **[Fotografía 9: Mensaje de instalación completada.]**
+
+En un escritorio con VirtualBox Guest Additions, la ventana de URLs recuerda
+activar el portapapeles bidireccional desde **Dispositivos > Portapapeles
+compartido** para poder copiar los enlaces.
 
 Para consultar el estado:
 
@@ -123,9 +129,10 @@ sudo journalctl -u update-ip-webapp.service --no-pager
 ```
 
 El servicio no permanece ejecutándose continuamente; se activa al arrancar o
-cuando se solicita. La prueba automatizada crea una URL antigua de laboratorio,
-ejecuta el actualizador y comprueba que WordPress y Moodle queden con la IP
-vigente.
+cuando se solicita. Los backups de configuración y base de datos con más de 14
+días se eliminan al ejecutarse el servicio. La prueba automatizada crea una URL
+antigua de laboratorio, ejecuta el actualizador y comprueba que WordPress y
+Moodle queden con la IP vigente.
 
 **[Fotografía 11: URL anterior y resultado de la actualización.]**
 

@@ -81,7 +81,7 @@ fi
 chown -R www-data:www-data /var/www/wordpress
 if ! runuser -u www-data -- wp core is-installed --path=/var/www/wordpress >/dev/null 2>&1; then
   runuser -u www-data -- wp core install \
-    --path=/var/www/wordpress --url="http://$IP/" --title="Laboratorio IP" \
+    --path=/var/www/wordpress --url="http://$IP/" --title="IP Updater Lab" \
     --admin_user="$LAB_APP_USER" --admin_password="$LAB_APP_PASSWORD" \
     --admin_email="lab@example.test" --skip-email
 fi
@@ -111,7 +111,7 @@ $argv = [
     '--dbuser=' . getenv('LAB_SQL_USER'),
     '--dbpass=' . getenv('LAB_SQL_PASSWORD'),
     '--prefix=mdl_',
-    '--fullname=Laboratorio Moodle',
+    '--fullname=Moodle Lab',
     '--shortname=LAB',
     '--adminuser=' . getenv('LAB_APP_USER'),
     '--adminpass=' . getenv('LAB_APP_PASSWORD'),
@@ -152,7 +152,7 @@ cat >/etc/apache2/sites-available/000-default.conf <<'EOF'
 EOF
 systemctl restart apache2
 
-cp /vagrant/actualizador_de_IP-V17.sh /usr/local/src/actualizador_de_IP-V17.sh
-chmod 755 /usr/local/src/actualizador_de_IP-V17.sh
+cp /vagrant/actualizador_de_IP.sh /usr/local/src/actualizador_de_IP.sh
+chmod 755 /usr/local/src/actualizador_de_IP.sh
 chmod 755 /vagrant/tests/*.sh
 echo "Provisioning complete"

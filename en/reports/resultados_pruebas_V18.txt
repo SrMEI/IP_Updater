@@ -1,0 +1,29 @@
+Test results - IP Updater V18
+
+Environment
+- Windows host with VirtualBox and Vagrant.
+- Debian 13 test VM with Apache, PHP, MariaDB, WordPress, and Moodle.
+
+Validation
+- Bash syntax for scripts in both language versions: passed.
+- Vagrant validation for both projects: passed.
+- First-time installation from the menu: passed.
+- Menu update with an existing installation: passed.
+- Update launched from the installed executable: passed; the maintenance
+  executable remains available after reinstalling.
+- Clean reinstall: passed; WordPress, Moodle, their databases, and the backup
+  directory were preserved.
+
+Integration suite
+- Application installation and services: 9 checks passed.
+- SQL credential validation: 2 checks passed.
+- Updater status: 5 checks passed.
+- Backup retention: 2 checks passed.
+- Guest Additions clipboard hint: 2 checks passed.
+- URL update to the current IP: 6 checks passed.
+
+Overall result: 26 checks passed, 0 failed.
+
+The destructive uninstallation test is not part of the test runner and was
+not executed during this validation. The test virtual machine was destroyed
+after testing.

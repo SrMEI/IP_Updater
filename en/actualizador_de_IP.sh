@@ -1,28 +1,28 @@
 #!/bin/bash
-# Actualizador de IP para WordPress y Moodle
-# Versión: V17
-# Última actualización: 2026-11-26
+# IP updater for WordPress and Moodle
+# Version: V18
+# Last updated: 2026-11-26
 # Idea: José Luis Serrano
-# Autor: Jorge Torres Cabrera
-# Desarrollador: Copilot (asistente de desarrollo)
-# IA utilizada:
+# Author: Jorge Torres Cabrera
+# Developer: Copilot (development assistant)
+# AI used:
 # Claude Sonet 5.5
 # Copilot Fusion Standard
 #
-# Compatibilidad: Debian con Bash y systemd
-# Requisitos: MariaDB/MySQL, cliente SQL, iproute2 y Whiptail
+# Compatibility: Debian with Bash and systemd
+# Requirements: MariaDB/MySQL, SQL client, iproute2, and Whiptail
 #
-# Uso:
-#   bash actualizador_de_IP-V17.sh             Menú de instalación y mantenimiento
-#   bash actualizador_de_IP-V17.sh --diagnostico
-#   bash actualizador_de_IP-V17.sh --actualizar
-#   bash actualizador_de_IP-V17.sh --desinstalar
+# Usage:
+#   bash actualizador_de_IP.sh             Installation and maintenance menu
+#   bash actualizador_de_IP.sh --diagnostico
+#   bash actualizador_de_IP.sh --actualizar
+#   bash actualizador_de_IP.sh --desinstalar
 #
-# Las credenciales SQL se solicitan mediante Whiptail o se recuperan de una
-# instalación anterior. DB_HOST se mantiene en localhost. Ejecutar como root.
-# La configuración SQL protegida está en /etc/update-ip-webapp.conf.
+# SQL credentials are requested through Whiptail or recovered from a
+# previous installation. DB_HOST remains localhost. Run as root.
+# Protected SQL configuration is at /etc/update-ip-webapp.conf.
 
-grep -q $'\r' "$0" && sed -i 's/\r$//' "$0" && exec bash "$0" "$@" # limpia CRLF (saltos de línea de Windows)
+grep -q $'\r' "$0" && sed -i 's/\r$//' "$0" && exec bash "$0" "$@" # removes CRLF (Windows line endings)
 SCRIPT_DEST="/usr/local/bin/update_ip_webapp.sh"
 SERVICE_DEST="/etc/systemd/system/update-ip-webapp.service"
 SERVICE_NAME="update-ip-webapp.service"
@@ -30,7 +30,7 @@ SHOWIP_DEST="/usr/local/bin/mostrar_ip.sh"
 AUTOSTART_DIR="/etc/xdg/autostart"
 
 IFACE="auto"
-# Las credenciales se obtienen del menú o del archivo protegido.
+# Credentials are obtained from the menu or protected file.
 DB_USER=""
 DB_PASS=""
 DB_HOST="localhost"
@@ -38,28 +38,28 @@ WP_DB_NAME="wordpress"
 WP_TABLE_PREFIX="wp_"
 WP_CONFIG="/var/www/wordpress/wp-config.php"
 MOODLE_DB_NAME="moodle"
-MOODLE_SUBDIR="moodle"   # solo se usa si no se puede leer de config.php
+MOODLE_SUBDIR="moodle"   # used only if config.php cannot be read
 MOODLE_CONFIG="/var/www/html/moodle/config.php"
 MOODLE_DATA="/var/moodledata"
 DHCP_TIMEOUT=120
 DB_TIMEOUT=120
 BACKUP_DIR="/var/backups/update_ip_webapp"
 
-# --- Opciones adicionales (normalmente no hace falta tocarlas) ---
-WP_SUBDIR="auto"                 # carpeta web de WordPress; "auto" = se deduce de la URL guardada en la BD
-BACKUPS_TO_KEEP=10               # copias de seguridad que se conservan de cada tipo
-FORCE_ANY_HOST="no"              # yes = sustituir también hosts que no sean IP ni localhost
+# --- Additional options (normally do not need to be changed) ---
+WP_SUBDIR="auto"                 # WordPress web folder; "auto" = inferred from the URL stored in the DB
+BACKUPS_TO_KEEP=10               # backups retained for each type
+FORCE_ANY_HOST="no"              # yes = also replace hosts that are neither IP addresses nor localhost
 CONF_DEST="/etc/update-ip-webapp.conf"
 PROFILE_DEST="/etc/profile.d/mostrar-ip.sh"
 ISSUE_DEST="/etc/issue.d/99-update-ip-webapp.issue"
 HOOK_NM="/etc/NetworkManager/dispatcher.d/90-update-ip-webapp"
 HOOK_IFUPDOWN="/etc/network/if-up.d/update-ip-webapp"
 HOOK_NETWORKD="/etc/networkd-dispatcher/routable.d/50-update-ip-webapp"
-PROGRAM_DEST="/usr/local/sbin/actualizador_de_IP"   # copia del programa para usar --diagnostico, etc. tras instalar
-PROGRAM_VERSION="V17"
+PROGRAM_DEST="/usr/local/sbin/actualizador_de_IP"   # maintenance copy used after installation for --diagnostico, etc.
+PROGRAM_VERSION="V18"
 
-# ---- Modos de uso -----------------------------------------------------------------
-# Sin opciones se INSTALA (como siempre). Con opciones: diagnóstico, actualizar, desinstalar.
+# ---- Usage modes -----------------------------------------------------------------
+# With no options, it INSTALLS (as before). With options: diagnosis, update, uninstall.
 MODE="menu"; VERBOSE=0; FULL=0; BAD=""
 for arg in "$@"; do
     case "$arg" in
@@ -78,63 +78,67 @@ err() { echo "[ERROR] $ERRTAG: $1" >&2; exit 1; }
 say() { [[ $VERBOSE -eq 1 ]] && echo "$1"; return 0; }
 
 # ======================================================================================
-#  MODOS ADICIONALES: ayuda, actualizar, desinstalar y diagnóstico
-#  (el modo por defecto, sin opciones, abre el menú interactivo)
+#  ADDITIONAL MODES: help, update, uninstall, and diagnosis
+#  (the default mode, with no options, opens the interactive menu)
 # ======================================================================================
 modo_ayuda() {
     local f; f=$(basename "$0")
     cat <<EOF
-actualizador_de_IP $PROGRAM_VERSION - mantiene WordPress y Moodle funcionando cuando cambia la IP
+actualizador_de_IP $PROGRAM_VERSION - keeps WordPress and Moodle working when the IP changes
 
-Uso (como root):
-  bash $f                      Abre el menú de instalación, actualización o desinstalación
-  bash $f -v                   Instala mostrando los pasos
-  bash $f --diagnostico        Comprueba todo y explica por qué algo no funciona (solo lee)
-  bash $f --diagnostico -c     Igual, mostrando todas las comprobaciones en pantalla
-  bash $f --actualizar         Actualiza la IP ahora mismo
-  bash $f --desinstalar        Desinstala el programa
+Usage (as root):
+  bash $f                      Opens the installation, update, or uninstall menu
+  bash $f -v                   Installs while displaying the steps
+  bash $f --diagnostico        Checks everything and explains why something does not work (read-only)
+  bash $f --diagnostico -c     Same, showing all checks on screen
+  bash $f --actualizar         Updates the IP immediately
+  bash $f --desinstalar        Uninstalls the program
 
-Una vez instalado, los mismos modos están siempre disponibles con:
+Once installed, the same modes are always available with:
   $(basename "$PROGRAM_DEST") --diagnostico | --actualizar | --desinstalar
 EOF
 }
 
 modo_actualizar() {
-    [[ $EUID -ne 0 ]] && err "Ejecuta como root: 'su -' y después bash $0 --actualizar"
-    [[ -r "$CONF_DEST" ]] || err "No hay ninguna instalación ($CONF_DEST no existe). Instala primero: bash $(basename "$0")"
+    [[ $EUID -ne 0 ]] && err "Run as root: 'su -' and then bash $0 --actualizar"
+    [[ -r "$CONF_DEST" ]] || err "No installation found ($CONF_DEST does not exist). Install first: bash $(basename "$0")"
     . "$CONF_DEST" 2>/dev/null
     DB_HOST="localhost"
-    [[ -x "$SCRIPT_DEST" ]] || err "Falta $SCRIPT_DEST: vuelve a instalar."
+    [[ -x "$SCRIPT_DEST" ]] || err "Missing $SCRIPT_DEST: reinstall."
     "$SCRIPT_DEST"; local rc=$?
     [[ -x "$SHOWIP_DEST" ]] && "$SHOWIP_DEST"
     exit $rc
 }
 
 modo_desinstalar() {
-    [[ $EUID -ne 0 ]] && err "Ejecuta como root: 'su -' y después bash $0 --desinstalar (o sudo bash $0 --desinstalar)"
+    [[ $EUID -ne 0 ]] && err "Run as root: 'su -' and then bash $0 --desinstalar (or sudo bash $0 --desinstalar)"
 
-    # Si el instalador dejó su configuración, se usan las rutas reales con las que instaló
-    # (si no existe, por ejemplo en una instalación antigua, valen las de la cabecera)
+    # If the installer left its configuration, use the actual paths used during installation
+    # (if it does not exist, for example in an old installation, use the header defaults)
     [[ -r "$CONF_DEST" ]] && . "$CONF_DEST" 2>/dev/null
 
-    local ENCONTRADO=0 f
-    for f in "$SERVICE_DEST" "$SCRIPT_DEST" "$CONF_DEST"; do [[ -e "$f" ]] && ENCONTRADO=1; done
+    local KEEP_PROGRAM=0 self_path program_path
+    if [[ "${REINSTALL_AFTER_UNINSTALL:-0}" == 1 ]]; then
+        self_path=$(readlink -f "$0")
+        program_path=$(readlink -f "$PROGRAM_DEST" 2>/dev/null || true)
+        [[ -n "$self_path" && "$self_path" == "$program_path" ]] && KEEP_PROGRAM=1
+    fi
 
-    # 1) Primero los hooks de red, para que ningún evento relance el servicio a mitad
+    # 1) Remove network hooks first so no event restarts the service midway
     rm -f "$HOOK_NM" "$HOOK_IFUPDOWN" "$HOOK_NETWORKD"
 
-    # 2) Parar y deshabilitar mientras el fichero de la unidad todavía existe
+    # 2) Stop and disable while the unit file still exists
     systemctl disable --now "$SERVICE_NAME" >/dev/null 2>&1
     systemctl reset-failed "$SERVICE_NAME" >/dev/null 2>&1
-    # Restos de versiones anteriores (con temporizador)
+    # Remnants of previous versions (with a timer)
     systemctl disable --now update-ip-webapp.timer >/dev/null 2>&1
     systemctl reset-failed update-ip-webapp.timer >/dev/null 2>&1
-    # Por si el enlace de arranque hubiera quedado huérfano
+    # In case the boot link was left orphaned
     rm -f "/etc/systemd/system/multi-user.target.wants/$SERVICE_NAME" \
           /etc/systemd/system/multi-user.target.wants/update-ip-webapp.timer \
           /etc/systemd/system/timers.target.wants/update-ip-webapp.timer
 
-    # 3) Ficheros instalados (las copias de seguridad NO se tocan)
+    # 3) Installed files (backups are NOT touched)
     rm -f "$SERVICE_DEST" /etc/systemd/system/update-ip-webapp.service \
           /etc/systemd/system/update-ip-webapp.timer \
           "$SCRIPT_DEST" /usr/local/bin/update_ip_webapp.sh /usr/local/sbin/update_ip_webapp.sh \
@@ -143,43 +147,45 @@ modo_desinstalar() {
           /etc/xdg/autostart/mostrar-ip.desktop /etc/xdg/autostart/mostrar_ip.desktop \
           "$PROFILE_DEST" /etc/profile.d/mostrar-ip.sh /etc/profile.d/show-ip.sh \
           "$ISSUE_DEST" /etc/issue.d/99-update-ip-webapp.issue \
-          /run/update-ip-webapp.lock \
-          "$PROGRAM_DEST" /usr/local/sbin/actualizador_de_IP
+          /run/update-ip-webapp.lock
+    if [[ $KEEP_PROGRAM -eq 0 ]]; then
+        rm -f "$PROGRAM_DEST" /usr/local/sbin/actualizador_de_IP
+    fi
     rm -rf /var/lib/update-ip-webapp
-    rm -f "$CONF_DEST"      # contiene la contraseña de la base de datos
+    rm -f "$CONF_DEST"      # contains the database password
 
-    # Carpetas que creó el instalador (no existían antes): se quitan solo si han quedado vacías
+    # Folders created by the installer (which did not exist before): remove only if empty
     [[ "${CREATED_ISSUE_DIR:-0}" == 1 ]]     && rmdir "$(dirname "$ISSUE_DEST")" 2>/dev/null
     [[ "${CREATED_AUTOSTART_DIR:-0}" == 1 ]] && rmdir "$AUTOSTART_DIR" 2>/dev/null
 
     systemctl daemon-reload
     agetty --reload 2>/dev/null
 
-    echo "[OK] Desinstalación completada. Las copias de seguridad se conservan en $BACKUP_DIR."
+    echo "[OK] Uninstallation completed. Backups are preserved in $BACKUP_DIR."
     [[ "${REINSTALL_AFTER_UNINSTALL:-0}" == 1 ]] || exit 0
     return 0
 }
 
 # --------------------------------------------------------------------------------------
-#  DIAGNÓSTICO (solo lee: no modifica nada del sistema; solo escribe el informe en /root)
+#  DIAGNOSTICS (read-only: does not modify the system; only writes the report under /root)
 # --------------------------------------------------------------------------------------
 d_host_of() { grep -oE "https?://[^/:'\" ;?#)]+" <<<"$1" | head -1 | sed -E 's#^https?://##'; }
 d_path_of() { sed -E 's|^https?://[^/]+||; s|[?#].*$||; s|/+$||' <<<"$1"; }
-d_fetch() { # url -> cuerpo de la página
+d_fetch() { # url -> page body
     if command -v curl >/dev/null 2>&1; then curl -s -m 8 "$1" 2>/dev/null
     elif command -v wget >/dev/null 2>&1; then wget -q -T 8 -O - "$1" 2>/dev/null; fi
 }
-d_code() { # url -> código HTTP (000 = sin respuesta)
+d_code() { # url -> HTTP code (000 = no response)
     if command -v curl >/dev/null 2>&1; then curl -s -o /dev/null -m 8 -w '%{http_code}' "$1" 2>/dev/null
     elif command -v wget >/dev/null 2>&1; then
         wget -S --spider -T 8 -q "$1" 2>&1 | awk '/HTTP\//{c=$2} END{print (c ? c : "000")}'
     else echo "n/d"; fi
 }
-d_get() { # url -> "código redirección"
+d_get() { # url -> "redirect code"
     if command -v curl >/dev/null 2>&1; then curl -s -o /dev/null -m 8 -w '%{http_code} %{redirect_url}' "$1" 2>/dev/null
     else echo "$(d_code "$1") "; fi
 }
-d_probe() { # base_url -> "código_login|url_del_css|código_css"
+d_probe() { # base_url -> "login_code|css_url|css_code"
     local base="$1" c css="" cc="" origin
     c=$(d_code "$base/wp-login.php")
     if [[ "$c" != "000" && "$c" != "n/d" ]]; then
@@ -208,7 +214,7 @@ write_mysql_defaults() {
       printf 'user=%s\n' "$(mysql_opt_quote "$user")"; printf 'password=%s\n' "$(mysql_opt_quote "$pass")"; } > "$file" || return 1
     chmod 600 "$file"
 }
-d_db() { # base consulta -> resultado (con el usuario del programa; si falla, como root por socket)
+d_db() { # database query -> result (using the program user; if it fails, as root through the socket)
     local out cnf
     [[ -n "$D_CLI" ]] || return 1
     if [[ -n "$D_USER" ]]; then
@@ -221,7 +227,7 @@ d_db() { # base consulta -> resultado (con el usuario del programa; si falla, co
     out=$("$D_CLI" -N -B "$1" -e "$2" 2>/dev/null) && { echo "$out"; return 0; }
     return 1
 }
-d_db_prog() { # igual, pero SOLO con el usuario del programa (el que usa el servicio)
+d_db_prog() { # same, but ONLY with the program user (used by the service)
     local cnf rc
     [[ -n "$D_CLI" && -n "$D_USER" ]] || return 1
     cnf=$(mktemp "${TMPDIR:-/tmp}/update-ip-diag.XXXXXX") || return 1
@@ -231,18 +237,18 @@ d_db_prog() { # igual, pero SOLO con el usuario del programa (el que usa el serv
     return $rc
 }
 
-# Registro de comprobaciones: sección, nivel (OK/ERR/AVISO/INFO), clave, valor, ¿sale en el resumen?, solución
+# Check registry: section, level (OK/ERR/WARNING/INFO), key, value, show in summary?, fix
 E_SEC=(); E_LVL=(); E_KEY=(); E_VAL=(); E_SUM=(); E_FIX=(); D_SEC=""
 d_sec() { D_SEC="$1"; }
 d_add() { E_SEC+=("$D_SEC"); E_LVL+=("$1"); E_KEY+=("$2"); E_VAL+=("$3"); E_SUM+=("${4:-0}"); E_FIX+=("${5:-}"); }
 
-d_render() { # resumen | completo
+d_render() { # summary | full
     local mode="$1" i last="" lvl tag first line
     for i in "${!E_KEY[@]}"; do
         lvl="${E_LVL[$i]}"
         [[ "$mode" == completo || "${E_SUM[$i]}" == 1 || "$lvl" == ERR || "$lvl" == AVISO ]] || continue
         if [[ "${E_SEC[$i]}" != "$last" ]]; then echo "-- ${E_SEC[$i]} --"; last="${E_SEC[$i]}"; fi
-        case "$lvl" in OK) tag="[OK]";; ERR) tag="[ERR]";; AVISO) tag="[AVISO]";; *) tag="[i]";; esac
+        case "$lvl" in OK) tag="[OK]";; ERR) tag="[ERR]";; AVISO) tag="[WARNING]";; *) tag="[i]";; esac
         first=1
         while IFS= read -r line; do
             if [[ $first -eq 1 ]]; then printf ' %-7s %-22s %s\n' "$tag" "${E_KEY[$i]}" "$line"; first=0
@@ -261,33 +267,33 @@ d_verdict() {
         { echo "$n) ${E_KEY[$i]}: ${E_VAL[$i]}"; [[ -n "${E_FIX[$i]}" ]] && echo "   -> ${E_FIX[$i]}"; } | fold -s -w 78
     done
     if [[ $n -gt 0 ]]; then
-        echo "VEREDICTO: $n PROBLEMA(S) y $av aviso(s)."
+        echo "VERDICT: $n PROBLEM(S) and $av warning(s)."
     else
-        echo "VEREDICTO: sin errores desde DENTRO de la máquina ($av aviso(s))."
-        echo "Si en Windows sigue en texto plano: abre EXACTAMENTE la IP de siteurl, pulsa"
-        echo "Ctrl+F5 y haz ping a esa IP desde CMD (si no responde, es la red, no el script)."
+        echo "VERDICT: no errors from INSIDE the machine ($av warning(s))."
+        echo "If Windows still shows plain text: open EXACTLY the siteurl IP, press"
+        echo "Ctrl+F5 and ping that IP from CMD (if it does not respond, the network is the issue, not the script)."
     fi
 }
 
 modo_diagnostico() {
-    [[ $EUID -ne 0 ]] && err "Ejecuta el diagnóstico como root: 'su -' y después bash $0 --diagnostico"
+    [[ $EUID -ne 0 ]] && err "Run the diagnosis as root: 'su -' and then bash $0 --diagnostico"
     local REPORT="/root/diagnostico_ip_webapp.txt" HAS_CONF=0 f i kv ip
 
-    # Valores del programa instalado (si existe); si no, los de la cabecera de este fichero
+    # Values from the installed program (if present); otherwise, values from this file header
     if [[ -r "$CONF_DEST" ]]; then
         HAS_CONF=1
         local CONFIG_DB_HOST
         CONFIG_DB_HOST=$(. "$CONF_DEST" 2>/dev/null; printf '%s' "${DB_HOST:-}")
         if [[ -n "$CONFIG_DB_HOST" && "$CONFIG_DB_HOST" != "localhost" ]]; then
-            d_sec "Base de datos"
-            d_add AVISO "DB_HOST antiguo" "$CONF_DEST usa '$CONFIG_DB_HOST' en vez de localhost" 1 "Crea una copia con 'cp -a $CONF_DEST $CONF_DEST.backup' y cambia DB_HOST=\"localhost\" sin modificar WordPress/Moodle manualmente."
+            d_sec "Database"
+            d_add AVISO "Old DB_HOST" "$CONF_DEST uses '$CONFIG_DB_HOST' instead of localhost" 1 "Create a backup with 'cp -a $CONF_DEST $CONF_DEST.backup' and change DB_HOST=\"localhost\" without modifying WordPress/Moodle manually."
         fi
         . "$CONF_DEST" 2>/dev/null
     fi
     DB_HOST="localhost"
-    # Comando que se sugiere para corregir una IP vieja (si aún no está instalado, hay que instalar)
+    # Suggested command to correct an old IP (if not yet installed, install first)
     local ACT_CMD="$(basename "$PROGRAM_DEST") --actualizar"
-    [[ $HAS_CONF -eq 0 ]] && ACT_CMD="bash $(basename "$0")   (instala y actualiza)"
+    [[ $HAS_CONF -eq 0 ]] && ACT_CMD="bash $(basename "$0")   (install and update)"
     D_CLI=$(command -v mariadb || command -v mysql)
     if [[ -n "$DB_USER" && -n "$DB_PASS" ]]; then
         D_USER="$DB_USER"; D_PASS="$DB_PASS"; D_HOST="$DB_HOST"
@@ -300,40 +306,40 @@ modo_diagnostico() {
         done
     fi
 
-    # ---------------------------------------------------------------- PROGRAMA
-    d_sec "Programa"
+    # ---------------------------------------------------------------- PROGRAM
+    d_sec "Program"
     if [[ $HAS_CONF -eq 1 ]]; then
         local perms; perms=$(stat -c '%a' "$CONF_DEST" 2>/dev/null)
-        d_add OK "Configuración" "$CONF_DEST (permisos $perms)" 0
-        [[ "$perms" != "600" ]] && d_add AVISO "Permisos del .conf" "$perms (deberían ser 600: contiene la contraseña)" 1 "chmod 600 $CONF_DEST"
+        d_add OK "Configuration" "$CONF_DEST (permissions $perms)" 0
+        [[ "$perms" != "600" ]] && d_add AVISO ".conf permissions" "$perms (should be 600: it contains the password)" 1 "chmod 600 $CONF_DEST"
         if [[ "${INSTALLED_VERSION:-}" == "$PROGRAM_VERSION" ]]; then
-            d_add OK "Versión instalada" "$INSTALLED_VERSION" 1
+            d_add OK "Installed version" "$INSTALLED_VERSION" 1
         elif [[ -n "${INSTALLED_VERSION:-}" ]]; then
-            d_add AVISO "Versión instalada" "$INSTALLED_VERSION (este fichero es $PROGRAM_VERSION)" 1 "Desinstala y vuelve a instalar con este fichero para actualizar."
+            d_add AVISO "Installed version" "$INSTALLED_VERSION (this file is $PROGRAM_VERSION)" 1 "Uninstall and reinstall with this file to update."
         else
-            d_add AVISO "Versión instalada" "anterior a la V12 (sin registro de versión)" 1
+            d_add AVISO "Installed version" "older than V12 (no version record)" 1
         fi
     else
-        d_add INFO "Instalación" "no hay $CONF_DEST: el programa NO está instalado" 1
+        d_add INFO "Installation" "$CONF_DEST not found: the program is NOT installed" 1
     fi
     local miss=""
     for f in "$SCRIPT_DEST" "$SHOWIP_DEST" "$SERVICE_DEST"; do [[ -e "$f" ]] || miss+="$(basename "$f") "; done
-    if [[ -z "$miss" ]]; then d_add OK "Ficheros" "script, ventana de IP y servicio presentes" 0
-    elif [[ $HAS_CONF -eq 1 ]]; then d_add ERR "Ficheros" "faltan: $miss" 1 "Reinstala: bash $(basename "$0")"; fi
-    [[ $HAS_CONF -eq 1 && ! -x "$PROGRAM_DEST" ]] && d_add AVISO "Comando" "no existe $PROGRAM_DEST (instalación anterior a la V12)" 0
+    if [[ -z "$miss" ]]; then d_add OK "Files" "script, IP window, and service present" 0
+    elif [[ $HAS_CONF -eq 1 ]]; then d_add ERR "Files" "missing: $miss" 1 "Reinstall: bash $(basename "$0")"; fi
+    [[ $HAS_CONF -eq 1 && ! -x "$PROGRAM_DEST" ]] && d_add AVISO "Command" "$PROGRAM_DEST does not exist (installation older than V12)" 0
     if command -v systemctl >/dev/null 2>&1; then
         local EN AC RES TS
         EN=$(systemctl is-enabled "$SERVICE_NAME" 2>&1 | head -1); AC=$(systemctl is-active "$SERVICE_NAME" 2>&1 | head -1)
         if [[ $HAS_CONF -eq 1 ]]; then
             if [[ -n "$EN" && "$EN" != "enabled" ]]; then
-                d_add ERR "Servicio" "$EN / $AC" 1 "El script no se ejecuta al arrancar. Vuelve a ejecutar el instalador."
+                d_add ERR "Service" "$EN / $AC" 1 "The script does not run at boot. Run the installer again."
             elif [[ "$AC" == "failed" ]]; then
-                d_add ERR "Servicio" "$EN / $AC" 1 "El servicio falló al arrancar: mira 'Mensajes recientes' abajo o 'journalctl -u $SERVICE_NAME'."
+                d_add ERR "Service" "$EN / $AC" 1 "The service failed at boot: see 'Recent messages' below or run 'journalctl -u $SERVICE_NAME'."
             else
-                d_add OK "Servicio" "${EN:-?} / ${AC:-?}" 1
+                d_add OK "Service" "${EN:-?} / ${AC:-?}" 1
             fi
             RES=$(systemctl show "$SERVICE_NAME" -p Result --value 2>/dev/null); TS=$(systemctl show "$SERVICE_NAME" -p ExecMainExitTimestamp --value 2>/dev/null)
-            [[ -n "$RES" ]] && d_add INFO "Última ejecución" "resultado: $RES ${TS:+($TS)}" 0
+            [[ -n "$RES" ]] && d_add INFO "Last execution" "result: $RES ${TS:+($TS)}" 0
         fi
     fi
     local mgr="" hook=""
@@ -342,68 +348,68 @@ modo_diagnostico() {
     elif grep -qE '^[[:space:]]*iface[[:space:]]+(en|eth|wl)' /etc/network/interfaces 2>/dev/null; then mgr="ifupdown"; hook="$HOOK_IFUPDOWN"; fi
     if [[ -n "$mgr" ]]; then
         if [[ $HAS_CONF -eq 1 && ! -e "$hook" ]]; then
-            d_add AVISO "Gestor de red" "$mgr, pero falta su hook ($hook)" 1 "Sin el hook, la IP solo se actualiza al arrancar. Reinstala."
+            d_add AVISO "Network manager" "$mgr, but its hook is missing ($hook)" 1 "Without the hook, the IP is updated only at boot. Reinstall."
         else
-            d_add INFO "Gestor de red" "$mgr${hook:+ (hook: $( [[ -e "$hook" ]] && echo presente || echo no instalado ))}" 0
+            d_add INFO "Network manager" "$mgr${hook:+ (hook: $( [[ -e "$hook" ]] && echo present || echo not installed ))}" 0
         fi
     else
-        d_add INFO "Gestor de red" "no detectado" 0
+        d_add INFO "Network manager" "not detected" 0
     fi
     local nb; nb=$(ls -1 "$BACKUP_DIR" 2>/dev/null | wc -l)
-    if [[ "$nb" -gt 0 ]]; then d_add INFO "Copias seguridad" "$nb en $BACKUP_DIR (última: $(ls -1t "$BACKUP_DIR" 2>/dev/null | head -1))" 0
-    else d_add INFO "Copias seguridad" "ninguna todavía en $BACKUP_DIR" 0; fi
+    if [[ "$nb" -gt 0 ]]; then d_add INFO "Backups" "$nb in $BACKUP_DIR (latest: $(ls -1t "$BACKUP_DIR" 2>/dev/null | head -1))" 0
+    else d_add INFO "Backups" "none yet in $BACKUP_DIR" 0; fi
 
-    # ---------------------------------------------------------------- RED
-    d_sec "Red"
+    # ---------------------------------------------------------------- NETWORK
+    d_sec "Network"
     local IPS_LIST CUR_IP="" DEF_IF="" GW N_IPS
     IPS_LIST=$(ip -4 -o addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print $2"="a[1]}' | grep -v '^lo=')
     N_IPS=$(grep -c . <<<"$IPS_LIST")
-    d_add INFO "IPs de la máquina" "$(tr '\n' ' ' <<<"${IPS_LIST:-ninguna}")" 1
+    d_add INFO "Machine IPs" "$(tr '\n' ' ' <<<"${IPS_LIST:-none}")" 1
     if [[ -n "$IFACE" && "$IFACE" != "auto" ]] && ip link show dev "$IFACE" >/dev/null 2>&1; then DEF_IF="$IFACE"
     else DEF_IF=$(ip -4 route show default 2>/dev/null | sed -nE 's/.* dev ([^ ]+).*/\1/p' | head -1); fi
     if [[ -z "$DEF_IF" ]]; then
         DEF_IF=$(cut -d= -f1 <<<"$IPS_LIST" | head -1)
-        [[ -n "$DEF_IF" ]] && d_add AVISO "Ruta por defecto" "no hay; el programa usaría $DEF_IF pasado el 50% del plazo" 1
+        [[ -n "$DEF_IF" ]] && d_add AVISO "Default route" "none; the program would use $DEF_IF after 50% of the timeout" 1
     fi
     [[ -n "$DEF_IF" ]] && CUR_IP=$(ip -4 -o addr show dev "$DEF_IF" scope global 2>/dev/null | sed -nE 's/.* inet ([0-9.]+)\/.*/\1/p' | grep -vE '^(127\.|169\.254\.)' | head -1)
-    if [[ -n "$CUR_IP" ]]; then d_add OK "IP que usa el programa" "$CUR_IP (interfaz $DEF_IF)" 1
-    else d_add ERR "IP que usa el programa" "ninguna: la máquina no tiene IP con salida" 1 "Revisa el adaptador de red de VirtualBox (modo puente) y el DHCP."; fi
-    [[ ${N_IPS:-0} -gt 1 ]] && d_add AVISO "Varias tarjetas" "$N_IPS IPs: WordPress solo se verá bien por la de siteurl" 1 "Entra siempre por la IP que usa el programa ($CUR_IP)."
+    if [[ -n "$CUR_IP" ]]; then d_add OK "IP used by the program" "$CUR_IP (interface $DEF_IF)" 1
+    else d_add ERR "IP used by the program" "none: the machine has no outbound IP" 1 "Check the VirtualBox network adapter (bridged mode) and DHCP."; fi
+    [[ ${N_IPS:-0} -gt 1 ]] && d_add AVISO "Multiple adapters" "$N_IPS IPs: WordPress will display correctly only through the siteurl IP" 1 "Always connect through the IP used by the program ($CUR_IP)."
     GW=$(ip -4 route show default 2>/dev/null | awk '{print $3}' | head -1)
     if [[ -n "$GW" ]] && command -v ping >/dev/null 2>&1; then
-        if ping -c1 -W2 "$GW" >/dev/null 2>&1; then d_add OK "Puerta de enlace" "$GW responde" 0
-        else d_add INFO "Puerta de enlace" "$GW no responde a ping (puede ser normal)" 0; fi
+        if ping -c1 -W2 "$GW" >/dev/null 2>&1; then d_add OK "Gateway" "$GW responds" 0
+        else d_add INFO "Gateway" "$GW does not respond to ping (this may be normal)" 0; fi
     fi
 
-    # ---------------------------------------------------------------- BASE DE DATOS
-    d_sec "Base de datos"
+    # ---------------------------------------------------------------- DATABASE
+    d_sec "Database"
     local DBV GR
-    if pgrep -x mariadbd >/dev/null 2>&1 || pgrep -x mysqld >/dev/null 2>&1; then d_add OK "Servidor" "MariaDB/MySQL en marcha" 0
-    else d_add ERR "Servidor" "MariaDB/MySQL no está en marcha" 1 "systemctl start mariadb  (y mira: systemctl status mariadb)"; fi
+    if pgrep -x mariadbd >/dev/null 2>&1 || pgrep -x mysqld >/dev/null 2>&1; then d_add OK "Server" "MariaDB/MySQL is running" 0
+    else d_add ERR "Server" "MariaDB/MySQL is not running" 1 "systemctl start mariadb  (and check: systemctl status mariadb)"; fi
     if [[ -z "$D_USER" ]]; then
-        d_add AVISO "Credenciales" "no configuradas; se intenta leer por socket local como root" 1 "Instala desde el menú para guardar una cuenta SQL propia."
+        d_add AVISO "Credentials" "not configured; attempting to read through the local socket as root" 1 "Install through the menu to save a dedicated SQL account."
     elif [[ -n "$(d_db_prog information_schema 'SELECT 1')" ]]; then
-        d_add OK "Credenciales" "el usuario '$D_USER' entra en la base de datos" 1
-        DBV=$(d_db_prog information_schema 'SELECT VERSION()'); d_add INFO "Versión SQL" "$DBV" 0
+        d_add OK "Credentials" "user '$D_USER' can access the database" 1
+        DBV=$(d_db_prog information_schema 'SELECT VERSION()'); d_add INFO "SQL version" "$DBV" 0
         if [[ -z "$(d_db_prog information_schema "SELECT REGEXP_REPLACE('a','a','b')")" ]]; then
-            d_add ERR "REGEXP_REPLACE" "el servidor SQL no la soporta" 1 "Hace falta MariaDB 10.0.5+ o MySQL 8."
+            d_add ERR "REGEXP_REPLACE" "the SQL server does not support it" 1 "MariaDB 10.0.5+ or MySQL 8 is required."
         fi
     else
-        d_add ERR "Credenciales" "el usuario '$D_USER' NO puede entrar (el servicio fallará con esas credenciales)" 1 "Corrige DB_USER/DB_PASS y reinstala (o cambia la contraseña en MariaDB)."
+        d_add ERR "Credentials" "user '$D_USER' cannot access the database (the service will fail with these credentials)" 1 "Correct DB_USER/DB_PASS and reinstall (or change the password in MariaDB)."
     fi
 
     # ---------------------------------------------------------------- WORDPRESS
     local SU="" HO="" SH="" SP="" WPD="" P="" WP_OK=0
     if [[ -f "$WP_CONFIG" ]]; then
         d_sec "WordPress"
-        WPD=$(dirname "$WP_CONFIG"); d_add INFO "Carpeta" "$WPD" 0
+        WPD=$(dirname "$WP_CONFIG"); d_add INFO "Folder" "$WPD" 0
         local WPDBN; WPDBN=$(sed -nE "s/.*define\([[:space:]]*['\"]DB_NAME['\"][[:space:]]*,[[:space:]]*['\"]([^'\"]*)['\"].*/\1/p" "$WP_CONFIG" | head -1)
-        [[ -n "$WPDBN" && "$WPDBN" != "$WP_DB_NAME" ]] && d_add AVISO "Nombre de la BD" "wp-config usa '$WPDBN' y el programa '$WP_DB_NAME'" 1 "Cambia WP_DB_NAME (línea 18) a '$WPDBN' y reinstala."
+        [[ -n "$WPDBN" && "$WPDBN" != "$WP_DB_NAME" ]] && d_add AVISO "Database name" "wp-config uses '$WPDBN' while the program uses '$WP_DB_NAME'" 1 "Change WP_DB_NAME (line 18) to '$WPDBN' and reinstall."
         local WPDBH; WPDBH=$(sed -nE "s/.*define\([[:space:]]*['\"]DB_HOST['\"][[:space:]]*,[[:space:]]*['\"]([^'\"]*)['\"].*/\1/p" "$WP_CONFIG" | head -1)
         if [[ -n "$WPDBH" && "$WPDBH" != "localhost" ]]; then
-            d_add ERR "DB_HOST de WordPress" "wp-config.php usa '$WPDBH' en vez de localhost" 1 "Crea una copia de seguridad y cambia DB_HOST a 'localhost'; no uses la IP LAN como servidor SQL."
+            d_add ERR "WordPress DB_HOST" "wp-config.php uses '$WPDBH' instead of localhost" 1 "Create a backup and change DB_HOST to 'localhost'; do not use the LAN IP as the SQL server."
         else
-            d_add OK "DB_HOST de WordPress" "localhost" 0
+            d_add OK "WordPress DB_HOST" "localhost" 0
         fi
         P="$WP_TABLE_PREFIX"
         SU=$(d_db "$WP_DB_NAME" "SELECT option_value FROM ${P}options WHERE option_name='siteurl'" | head -1)
@@ -412,33 +418,33 @@ modo_diagnostico() {
             [[ -n "$P2" ]] && P="$P2" && SU=$(d_db "$WP_DB_NAME" "SELECT option_value FROM ${P}options WHERE option_name='siteurl'" | head -1)
         fi
         if [[ -z "$SU" ]]; then
-            d_add ERR "Base de datos" "no puedo leer siteurl en '$WP_DB_NAME' (¿nombre, prefijo '$WP_TABLE_PREFIX' o permisos?)" 1 "Revisa WP_DB_NAME/WP_TABLE_PREFIX y los permisos del usuario sobre esa base."
+            d_add ERR "Database" "cannot read siteurl in '$WP_DB_NAME' (name, prefix '$WP_TABLE_PREFIX', or permissions?)" 1 "Check WP_DB_NAME/WP_TABLE_PREFIX and the user's permissions on that database."
         else
             WP_OK=1
             HO=$(d_db "$WP_DB_NAME" "SELECT option_value FROM ${P}options WHERE option_name='home'" | head -1)
             SH=$(d_host_of "$SU"); SP=$(d_path_of "$SU")
             d_add INFO "siteurl" "$SU" 1; d_add INFO "home" "$HO" 1
-            [[ "$(d_host_of "$HO")" != "$SH" ]] && d_add AVISO "home ≠ siteurl" "tienen host distinto" 1 "Deberían apuntar al mismo sitio; ejecuta: $ACT_CMD"
+            [[ "$(d_host_of "$HO")" != "$SH" ]] && d_add AVISO "home ≠ siteurl" "they use different hosts" 1 "They should point to the same site; run: $ACT_CMD"
             if [[ -n "$CUR_IP" && "$SH" != "$CUR_IP" ]]; then
-                d_add ERR "IP de WordPress" "guarda $SH pero la máquina tiene $CUR_IP" 1 "Todavía no se ha actualizado. Ejecuta: $ACT_CMD  y mira 'Mensajes recientes'."
+                d_add ERR "WordPress IP" "stores $SH but the machine has $CUR_IP" 1 "The value has not been updated yet. Run: $ACT_CMD and see 'Recent messages'."
             else
-                d_add OK "IP de WordPress" "coincide con la de la máquina" 0
+                d_add OK "WordPress IP" "matches the machine IP" 0
             fi
             local DEFS DH; DEFS=$(grep -E "define\([[:space:]]*['\"](WP_HOME|WP_SITEURL)['\"]" "$WP_CONFIG" | tr -s ' ' | head -2)
             if [[ -n "$DEFS" ]]; then
                 DH=$(d_host_of "$DEFS")
                 if [[ -n "$DH" && -n "$CUR_IP" && "$DH" != "$CUR_IP" && "$DH" != "localhost" ]]; then
-                    d_add ERR "wp-config.php" "fija otra dirección ($DH) con WP_HOME/WP_SITEURL" 1 "Esa constante manda sobre la base de datos: bórrala o ponla con la IP actual."
+                    d_add ERR "wp-config.php" "forces another address ($DH) through WP_HOME/WP_SITEURL" 1 "That constant overrides the database: remove it or set it to the current IP."
                 else
                     d_add INFO "wp-config.php" "define WP_HOME/WP_SITEURL ($(tr '\n' ' ' <<<"$DEFS" | cut -c1-50))" 0
                 fi
             else
-                d_add OK "wp-config.php" "no fija WP_HOME/WP_SITEURL" 0
+                d_add OK "wp-config.php" "does not define WP_HOME/WP_SITEURL" 0
             fi
-            # Qué cambiaría el programa ahora (cuenta filas con otra IP en URLs; no modifica nada)
+            # What the program would change now (counts rows with another IP in URLs; makes no changes)
             if [[ -n "$CUR_IP" ]]; then
                 local PAT="//[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+(?![0-9])" ANY="//[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+" SER="^(a|O|s):[0-9]+:"
-                d_pend() { # tabla col [extra] -> "a_actualizar serializadas"
+                d_pend() { # table col [extra] -> "to_update serialized"
                     local a b
                     a=$(d_db "$WP_DB_NAME" "SELECT COUNT(*) FROM $1 WHERE $2 REGEXP '$ANY' AND $2 NOT REGEXP '$SER' AND REGEXP_REPLACE($2,'$PAT','//$CUR_IP') <> $2 ${3:-}")
                     b=$(d_db "$WP_DB_NAME" "SELECT COUNT(*) FROM $1 WHERE $2 REGEXP '$ANY' AND $2 REGEXP '$SER' AND REGEXP_REPLACE($2,'$PAT','//$CUR_IP') <> $2 ${3:-}")
@@ -450,27 +456,27 @@ modo_diagnostico() {
                 for x in "$r_o" "$r_u" "$r_g" "$r_c" "$r_m"; do
                     tot=$((tot + $(cut -d' ' -f1 <<<"$x" | grep -E '^[0-9]+$' || echo 0))); ser=$((ser + $(cut -d' ' -f2 <<<"$x" | grep -E '^[0-9]+$' || echo 0)))
                 done
-                local det="options $(cut -d' ' -f1 <<<"$r_o"), usuarios $(cut -d' ' -f1 <<<"$r_u"), guid $(cut -d' ' -f1 <<<"$r_g"), contenido $(cut -d' ' -f1 <<<"$r_c"), meta $(cut -d' ' -f1 <<<"$r_m")"
+                local det="options $(cut -d' ' -f1 <<<"$r_o"), users $(cut -d' ' -f1 <<<"$r_u"), guid $(cut -d' ' -f1 <<<"$r_g"), content $(cut -d' ' -f1 <<<"$r_c"), meta $(cut -d' ' -f1 <<<"$r_m")"
                 if [[ $tot -gt 0 ]]; then
-                    d_add AVISO "Filas con IP vieja" "$tot por actualizar ($det)" 1 "Se corrigen solas en el próximo arranque o con: $ACT_CMD"
+                    d_add AVISO "Rows with old IP" "$tot to update ($det)" 1 "They are corrected automatically at the next boot or with: $ACT_CMD"
                 else
-                    d_add OK "Filas con IP vieja" "ninguna por actualizar" 0
+                    d_add OK "Rows with old IP" "none to update" 0
                 fi
-                [[ $ser -gt 0 ]] && d_add AVISO "Datos serializados" "$ser fila(s) con IP vieja que el programa no toca" 1 "Son datos de PHP serializados (plugins/temas); cámbialos con wp-cli search-replace."
+                [[ $ser -gt 0 ]] && d_add AVISO "Serialized data" "$ser row(s) with an old IP that the program does not touch" 1 "These are serialized PHP data (plugins/themes); change them with wp-cli search-replace."
             fi
         fi
     else
-        [[ -z "$MOODLE_CONFIG" ]] && { d_sec "WordPress"; d_add ERR "WordPress" "no encontrado en /var/www ni en la ruta configurada ($WP_CONFIG)" 1 "Búscalo con: find / -name wp-config.php 2>/dev/null  y corrige WP_CONFIG (línea 20)."; }
+        [[ -z "$MOODLE_CONFIG" ]] && { d_sec "WordPress"; d_add ERR "WordPress" "not found in /var/www or at the configured path ($WP_CONFIG)" 1 "Find it with: find / -name wp-config.php 2>/dev/null and correct WP_CONFIG (line 20)."; }
     fi
 
-    # ---------------------------------------------------------------- SERVIDOR WEB
-    d_sec "Servidor web"
+    # ---------------------------------------------------------------- WEB SERVER
+    d_sec "Web server"
     local APACHE=0
-    if pgrep -x apache2 >/dev/null 2>&1 || systemctl is-active --quiet apache2 2>/dev/null; then APACHE=1; d_add OK "Apache" "en marcha" 0
-    elif command -v apache2ctl >/dev/null 2>&1; then d_add ERR "Apache" "instalado pero parado" 1 "systemctl start apache2  (y mira: systemctl status apache2)"
-    else d_add INFO "Apache" "no instalado (¿otro servidor web?)" 0; fi
+    if pgrep -x apache2 >/dev/null 2>&1 || systemctl is-active --quiet apache2 2>/dev/null; then APACHE=1; d_add OK "Apache" "running" 0
+    elif command -v apache2ctl >/dev/null 2>&1; then d_add ERR "Apache" "installed but stopped" 1 "systemctl start apache2  (and check: systemctl status apache2)"
+    else d_add INFO "Apache" "not installed (another web server?)" 0; fi
     if command -v ss >/dev/null 2>&1; then
-        ss -ltn 2>/dev/null | grep -qE ':80[[:space:]]' && d_add OK "Puerto 80" "a la escucha" 0 || d_add AVISO "Puerto 80" "nada escucha en el 80" 1 "Comprueba Apache (systemctl status apache2)."
+        ss -ltn 2>/dev/null | grep -qE ':80[[:space:]]' && d_add OK "Port 80" "listening" 0 || d_add AVISO "Port 80" "nothing is listening on port 80" 1 "Check Apache (systemctl status apache2)."
     fi
     local ROOTS=""
     ROOTS=$(cat /etc/apache2/sites-enabled/*.conf 2>/dev/null | grep -E '^[[:space:]]*DocumentRoot' | awk '{print $2}' | tr -d '"' | sed 's#/$##' | sort -u | tr '\n' ' ')
@@ -482,67 +488,67 @@ modo_diagnostico() {
             elif [[ "$WPD" == "$D"/* ]]; then EXP="/${WPD#$D/}"; FOUND=1; break; fi
         done
         if [[ $FOUND -eq 0 ]]; then
-            d_add ERR "Carpeta de WordPress" "$WPD está FUERA de los DocumentRoot de Apache" 1 "Apache no sirve esa carpeta: revisa el DocumentRoot en /etc/apache2/sites-enabled/."
+            d_add ERR "WordPress folder" "$WPD is OUTSIDE Apache's DocumentRoot" 1 "Apache does not serve that folder: check DocumentRoot in /etc/apache2/sites-enabled/."
         elif [[ $WP_OK -eq 1 ]]; then
             if [[ "$EXP" != "$SP" ]]; then
-                d_add ERR "Ruta de la URL" "Apache sirve WordPress en '${EXP:-/}' pero siteurl tiene '${SP:-/}'" 1 "Ajusta siteurl/home (o el DocumentRoot) para que la ruta coincida."
+                d_add ERR "URL path" "Apache serves WordPress at '${EXP:-/}' but siteurl has '${SP:-/}'" 1 "Adjust siteurl/home (or DocumentRoot) so the paths match."
             else
-                d_add OK "Ruta de la URL" "coincide con el DocumentRoot de Apache (${EXP:-/})" 0
+                d_add OK "URL path" "matches Apache's DocumentRoot (${EXP:-/})" 0
             fi
         fi
     fi
     if command -v apache2ctl >/dev/null 2>&1; then
-        if apache2ctl -M 2>/dev/null | grep -q rewrite_module; then d_add OK "mod_rewrite" "activado" 0
-        else d_add AVISO "mod_rewrite" "desactivado" 1 "Enlaces permanentes y API REST pueden fallar: a2enmod rewrite && systemctl restart apache2"; fi
+        if apache2ctl -M 2>/dev/null | grep -q rewrite_module; then d_add OK "mod_rewrite" "enabled" 0
+        else d_add AVISO "mod_rewrite" "disabled" 1 "Permalinks and the REST API may fail: a2enmod rewrite && systemctl restart apache2"; fi
         if [[ -n "$WPD" && -f "$WPD/.htaccess" ]] && ! cat /etc/apache2/sites-enabled/*.conf /etc/apache2/conf-enabled/*.conf /etc/apache2/apache2.conf 2>/dev/null | grep -qiE 'AllowOverride[[:space:]]+All'; then
-            d_add AVISO "AllowOverride" "hay .htaccess pero ninguna regla 'AllowOverride All'" 1 "Añade AllowOverride All al <Directory> de WordPress en sites-enabled."
+            d_add AVISO "AllowOverride" ".htaccess exists, but no 'AllowOverride All' rule is present" 1 "Add AllowOverride All to the WordPress <Directory> block in sites-enabled."
         fi
     fi
     if command -v php >/dev/null 2>&1; then
         d_add INFO "PHP" "$(php -r 'echo PHP_VERSION;' 2>/dev/null)" 0
-        php -m 2>/dev/null | grep -qiE '^mysqli$' || d_add AVISO "PHP mysqli" "falta la extensión (WordPress no podría conectar a la BD)" 1 "apt install php-mysql && systemctl restart apache2"
+        php -m 2>/dev/null | grep -qiE '^mysqli$' || d_add AVISO "PHP mysqli" "extension missing (WordPress could not connect to the database)" 1 "apt install php-mysql && systemctl restart apache2"
     else
-        d_add AVISO "PHP" "no se encuentra el comando php" 0
+        d_add AVISO "PHP" "the php command was not found" 0
     fi
     if [[ -n "$WPD" && -d "$WPD" ]]; then
         local CSSF="$WPD/wp-admin/css/login.min.css"
-        if [[ ! -f "$CSSF" ]]; then d_add ERR "Fichero de estilos" "no existe $CSSF" 1 "La instalación de WordPress está incompleta: reinstala los ficheros de WordPress."
+        if [[ ! -f "$CSSF" ]]; then d_add ERR "Stylesheet file" "$CSSF does not exist" 1 "The WordPress installation is incomplete: reinstall the WordPress files."
         elif id -u www-data >/dev/null 2>&1 && ! runuser -u www-data -- test -r "$CSSF" 2>/dev/null; then
-            d_add ERR "Permisos" "www-data no puede leer $CSSF" 1 "chown -R www-data:www-data $WPD  (y permisos 755/644)"
-        else d_add OK "Estilos del login" "el fichero existe y Apache puede leerlo" 0; fi
+            d_add ERR "Permissions" "www-data cannot read $CSSF" 1 "chown -R www-data:www-data $WPD  (and set permissions 755/644)"
+        else d_add OK "Login styles" "the file exists and Apache can read it" 0; fi
     fi
 
-    # Lo que vería el navegador, probando cada IP de la máquina
+    # What the browser would see, testing every machine IP
     if [[ -n "$CUR_IP" && $WP_OK -eq 1 ]]; then
         local PR C CSS CC CH
         PR=$(d_probe "http://$CUR_IP$SP"); C=${PR%%|*}; CSS=$(cut -d'|' -f2 <<<"$PR"); CC=${PR##*|}
         if [[ "$C" == "000" ]]; then
-            d_add ERR "Login por $CUR_IP" "el servidor no responde" 1 "Comprueba Apache y el cortafuegos (systemctl status apache2)."
+            d_add ERR "Login via $CUR_IP" "the server does not respond" 1 "Check Apache and the firewall (systemctl status apache2)."
         elif [[ "$C" == "n/d" ]]; then
-            d_add AVISO "Pruebas HTTP" "faltan curl y wget" 1 "apt install curl"
+            d_add AVISO "HTTP tests" "curl and wget are missing" 1 "apt install curl"
         else
-            d_add INFO "Login por $CUR_IP" "HTTP $C" 1
-            if [[ -z "$CSS" ]]; then d_add AVISO "CSS del login" "no encontré hoja de estilos en la página" 1
+            d_add INFO "Login via $CUR_IP" "HTTP $C" 1
+            if [[ -z "$CSS" ]]; then d_add AVISO "Login CSS" "no stylesheet found on the page" 1
             else
                 CH=$(d_host_of "$CSS")
-                d_add INFO "CSS que pide" "${CSS%%\?*} -> HTTP $CC" 1
+                d_add INFO "Requested CSS" "${CSS%%\?*} -> HTTP $CC" 1
                 if [[ "$CH" != "$CUR_IP" ]]; then
-                    d_add ERR "CSS del login" "se pide a $CH, que NO es la IP de la máquina ($CUR_IP) (HTTP $CC)" 1 "Es el síntoma típico de texto plano: WordPress guarda otra IP. Ejecuta: $ACT_CMD"
-                elif [[ "$CC" == "000" ]]; then d_add ERR "CSS del login" "no responde" 1 "Comprueba Apache."
+                    d_add ERR "Login CSS" "requested from $CH, which is NOT the machine IP ($CUR_IP) (HTTP $CC)" 1 "This is a typical plain-text symptom: WordPress stores another IP. Run: $ACT_CMD"
+                elif [[ "$CC" == "000" ]]; then d_add ERR "Login CSS" "no response" 1 "Check Apache."
                 elif [[ "$CC" != "200" ]]; then
-                    d_add ERR "CSS del login" "Apache devuelve HTTP $CC" 1 "No es un problema de IP: revisa permisos, mod_rewrite y AllowOverride."
-                else d_add OK "CSS del login" "se entrega correctamente (HTTP 200)" 0; fi
+                    d_add ERR "Login CSS" "Apache returns HTTP $CC" 1 "This is not an IP issue: check permissions, mod_rewrite, and AllowOverride."
+                else d_add OK "Login CSS" "served correctly (HTTP 200)" 0; fi
             fi
             local JS; JS=$(d_fetch "http://$CUR_IP$SP/?rest_route=/" | head -c 1)
-            if [[ "$JS" == "{" ]]; then d_add OK "API REST" "devuelve JSON" 0
-            else d_add AVISO "API REST" "no devuelve JSON (el editor de bloques/imágenes puede fallar)" 1 "Activa mod_rewrite y AllowOverride All (ver arriba)."; fi
+            if [[ "$JS" == "{" ]]; then d_add OK "REST API" "returns JSON" 0
+            else d_add AVISO "REST API" "does not return JSON (the block/image editor may fail)" 1 "Enable mod_rewrite and AllowOverride All (see above)."; fi
         fi
         local RP RC RR; RP=$(d_get "http://$CUR_IP$SP/"); RC=${RP%% *}; RR=${RP#* }
-        d_add INFO "Portada" "HTTP $RC${RR:+ -> $RR}" 0
+        d_add INFO "Front page" "HTTP $RC${RR:+ -> $RR}" 0
         for kv in $IPS_LIST; do
             ip="${kv#*=}"; [[ "$ip" == "$CUR_IP" ]] && continue
             PR=$(d_probe "http://$ip$SP"); C=${PR%%|*}; CSS=$(cut -d'|' -f2 <<<"$PR")
-            d_add INFO "Entrando por ${kv%%=*}" "$ip -> login HTTP $C; CSS en $(d_host_of "$CSS" | grep . || echo '?')" 1
+            d_add INFO "Connecting via ${kv%%=*}" "$ip -> login HTTP $C; CSS from $(d_host_of "$CSS" | grep . || echo '?')" 1
         done
     fi
 
@@ -557,76 +563,76 @@ modo_diagnostico() {
         MH=$(d_host_of "$MW"); MP=$(d_path_of "$MW")
         d_add INFO "wwwroot" "${MW:--}" 1; d_add INFO "dbhost" "${MD:--}" 0
         if [[ -n "$CUR_IP" && -n "$MH" && "$MH" != "$CUR_IP" ]]; then
-            d_add ERR "IP de Moodle" "guarda $MH pero la máquina tiene $CUR_IP" 1 "Ejecuta: $ACT_CMD"
-        elif [[ -n "$MH" ]]; then d_add OK "IP de Moodle" "coincide con la de la máquina" 0; fi
+            d_add ERR "Moodle IP" "stores $MH but the machine has $CUR_IP" 1 "Run: $ACT_CMD"
+        elif [[ -n "$MH" ]]; then d_add OK "Moodle IP" "matches the machine IP" 0; fi
         if [[ -n "$MD" && "$MD" != "$D_HOST" && "$MD" != "localhost" ]] && grep -qE '^[0-9.]+$' <<<"$MD"; then
-            d_add AVISO "dbhost de Moodle" "usa una IP ($MD) en vez de localhost" 1 "Si esa IP cambia, Moodle no conecta a la BD. El programa lo corrige al ejecutarse."
+            d_add AVISO "Moodle dbhost" "uses an IP ($MD) instead of localhost" 1 "If that IP changes, Moodle cannot connect to the database. The program corrects it when run."
         fi
         if [[ -n "$MDR" ]]; then
-            if [[ ! -d "$MDR" ]]; then d_add ERR "moodledata" "no existe $MDR" 1 "Crea la carpeta o corrige \$CFG->dataroot."
+            if [[ ! -d "$MDR" ]]; then d_add ERR "moodledata" "$MDR does not exist" 1 "Create the folder or correct \$CFG->dataroot."
             elif id -u www-data >/dev/null 2>&1 && ! runuser -u www-data -- test -w "$MDR" 2>/dev/null; then
-                d_add ERR "moodledata" "www-data no puede escribir en $MDR" 1 "chown -R www-data:www-data $MDR"
-            else d_add OK "moodledata" "existe y Apache puede escribir" 0; fi
+                d_add ERR "moodledata" "www-data cannot write to $MDR" 1 "chown -R www-data:www-data $MDR"
+            else d_add OK "moodledata" "exists and Apache can write to it" 0; fi
         fi
         local MDBN; MDBN=$(sed -nE "s/^\\\$CFG->dbname[[:space:]]*=[[:space:]]*['\"]([^'\"]*)['\"].*/\1/p" "$MOODLE_CONFIG" | head -1); MDBN=${MDBN:-$MOODLE_DB_NAME}
         if [[ -n "$(d_db_prog "$MDBN" 'SELECT 1')" ]]; then
             local MWDB; MWDB=$(d_db_prog "$MDBN" "SELECT value FROM ${MPFX}config WHERE name='wwwroot'" | head -1)
-            [[ -n "$MWDB" ]] && d_add INFO "wwwroot en la BD" "$MWDB" 0
-            [[ -n "$MWDB" && -n "$CUR_IP" && "$(d_host_of "$MWDB")" != "$CUR_IP" ]] && d_add ERR "wwwroot en la BD" "tiene otra IP ($(d_host_of "$MWDB"))" 1 "Ejecuta: $ACT_CMD"
+            [[ -n "$MWDB" ]] && d_add INFO "wwwroot in database" "$MWDB" 0
+            [[ -n "$MWDB" && -n "$CUR_IP" && "$(d_host_of "$MWDB")" != "$CUR_IP" ]] && d_add ERR "wwwroot in database" "has another IP ($(d_host_of "$MWDB"))" 1 "Run: $ACT_CMD"
         else
-            d_add AVISO "BD de Moodle" "el usuario del programa no accede a '$MDBN': solo se actualiza config.php" 1 "Dale permisos sobre esa base si quieres que también actualice la tabla."
+            d_add AVISO "Moodle database" "the program user cannot access '$MDBN': only config.php will be updated" 1 "Grant permissions on that database if you also want the table updated."
         fi
         if [[ -n "$CUR_IP" ]]; then
             local MR MC MRR; MR=$(d_get "http://$CUR_IP$MP/"); MC=${MR%% *}; MRR=${MR#* }
-            d_add INFO "Moodle por $CUR_IP" "HTTP $MC${MRR:+ -> $MRR}" 1
+            d_add INFO "Moodle via $CUR_IP" "HTTP $MC${MRR:+ -> $MRR}" 1
         fi
     fi
 
-    # ---------------------------------------------------------------- SISTEMA
-    d_sec "Sistema"
+    # ---------------------------------------------------------------- SYSTEM
+    d_sec "System"
     local USE; USE=$(df -P / /var 2>/dev/null | awk 'NR>1 {gsub("%","",$5); if ($5+0>m) m=$5+0} END{print m+0}')
-    if [[ "${USE:-0}" -ge 90 ]]; then d_add AVISO "Disco" "${USE}% usado (MariaDB puede fallar si se llena)" 1 "Libera espacio en / o /var."
-    else d_add OK "Disco" "${USE:-?}% usado" 0; fi
+    if [[ "${USE:-0}" -ge 90 ]]; then d_add AVISO "Disk" "${USE}% used (MariaDB may fail if it fills up)" 1 "Free space on / or /var."
+    else d_add OK "Disk" "${USE:-?}% used" 0; fi
     if command -v systemctl >/dev/null 2>&1; then
         local NF; NF=$(systemctl --failed --no-legend 2>/dev/null | grep -c .)
-        [[ "${NF:-0}" -gt 0 ]] && d_add AVISO "Servicios fallidos" "$NF unidad(es) en estado failed" 0 "systemctl --failed"
+        [[ "${NF:-0}" -gt 0 ]] && d_add AVISO "Failed services" "$NF unit(s) in failed state" 0 "systemctl --failed"
     fi
     if command -v journalctl >/dev/null 2>&1; then
         local MSG; MSG=$(journalctl -t update-ip-webapp -n 4 --no-pager -o cat 2>/dev/null)
         if [[ -n "$MSG" ]]; then
-            while IFS= read -r f; do d_add INFO "Mensajes recientes" "$(cut -c1-52 <<<"$f")" 1; done <<<"$MSG"
+            while IFS= read -r f; do d_add INFO "Recent messages" "$(cut -c1-52 <<<"$f")" 1; done <<<"$MSG"
         elif [[ $HAS_CONF -eq 1 ]]; then
-            d_add INFO "Mensajes recientes" "ninguno (el programa no ha cambiado nada, o no se ha ejecutado)" 0
+            d_add INFO "Recent messages" "none (the program changed nothing, or has not run)" 0
         fi
         MSG=$(journalctl -u "$SERVICE_NAME" -p err -n 3 --no-pager -o cat 2>/dev/null)
-        [[ -n "$MSG" ]] && while IFS= read -r f; do d_add AVISO "Errores del servicio" "$(cut -c1-52 <<<"$f")" 1; done <<<"$MSG"
+        [[ -n "$MSG" ]] && while IFS= read -r f; do d_add AVISO "Service errors" "$(cut -c1-52 <<<"$f")" 1; done <<<"$MSG"
     fi
 
-    # ---------------------------------------------------------------- SALIDA
-    local HDR="== DIAGNÓSTICO actualizador_de_IP $PROGRAM_VERSION | $(hostname) | $(date '+%d/%m/%Y %H:%M') =="
+    # ---------------------------------------------------------------- OUTPUT
+    local HDR="== DIAGNOSTICS actualizador_de_IP $PROGRAM_VERSION | $(hostname) | $(date '+%d/%m/%Y %H:%M') =="
     { echo "$HDR"; d_render completo; d_verdict; } > "$REPORT" 2>/dev/null
     chmod 600 "$REPORT" 2>/dev/null
     if [[ $FULL -eq 1 ]]; then
         { echo "$HDR"; d_render completo; d_verdict; }
     else
-        { echo "$HDR"; d_render resumen; d_verdict; echo "Informe completo: less $REPORT"; }
+        { echo "$HDR"; d_render resumen; d_verdict; echo "Full report: less $REPORT"; }
     fi
     exit 0
 }
 
-# Comprueba las credenciales SQL antes de iniciar la instalación. Si fallan,
-# explica el motivo y permite corregirlas sin reiniciar todo el proceso.
+# Checks SQL credentials before starting the installation. If they fail,
+# explains why and allows correction without restarting the whole process.
 validar_credenciales_menu() {
     local intento=1 max_intentos=5 cnf rc user pass
     DB_HOST="localhost"
     DBCLI=$(command -v mariadb || command -v mysql)
     if [[ -z "$DBCLI" ]]; then
-        whiptail --title "Falta el cliente SQL" --msgbox "No se encuentra mariadb ni mysql. Instala el cliente con:\n\napt install mariadb-client\n\nDespués vuelve a ejecutar el instalador." 12 72
+        whiptail --title "Missing SQL client" --msgbox "Neither mariadb nor mysql was found. Install the client with:\n\napt install mariadb-client\n\nThen run the installer again." 12 72
         return 1
     fi
     while (( intento <= max_intentos )); do
         cnf=$(mktemp /run/update-ip-webapp-check.XXXXXX) || {
-            whiptail --title "Error del sistema" --msgbox "No se pudo crear el fichero temporal para comprobar las credenciales SQL." 9 72
+            whiptail --title "System error" --msgbox "Could not create the temporary file used to verify SQL credentials." 9 72
             return 1
         }
         write_mysql_defaults "$cnf" "$DB_HOST" "$DB_USER" "$DB_PASS"
@@ -637,17 +643,17 @@ validar_credenciales_menu() {
         if [[ $rc -eq 0 ]]; then return 0; fi
 
         if (( intento >= max_intentos )); then
-            whiptail --title "No se pudo validar la conexión" --msgbox "Se han agotado los $max_intentos intentos. No se ha modificado la instalación.\n\nRevisa el servidor, el usuario, la contraseña y el estado de MariaDB/MySQL; después vuelve a ejecutar el programa." 12 76
+            whiptail --title "Could not validate connection" --msgbox "All $max_intentos attempts have been exhausted. The installation was not modified.\n\nCheck the server, user, password, and MariaDB/MySQL status; then run the program again." 12 76
             return 1
         fi
-        if ! whiptail --title "Credenciales SQL erróneas" --yesno \
-            "No se ha podido conectar con MariaDB local.\n\nComprueba:\n- Servidor: localhost\n- Usuario: $DB_USER\n- Contraseña: puede ser incorrecta.\n- Que MariaDB/MySQL esté iniciado y permita conexiones locales.\n\nIntento $intento de $max_intentos.\n\n¿Quieres volver a introducir las credenciales?" 17 76; then
+        if ! whiptail --title "Invalid SQL credentials" --yesno \
+            "Could not connect to local MariaDB.\n\nCheck:\n- Server: localhost\n- User: $DB_USER\n- Password: it may be incorrect.\n- That MariaDB/MySQL is running and allows local connections.\n\nAttempt $intento of $max_intentos.\n\nDo you want to enter the credentials again?" 17 76; then
             return 1
         fi
-        user=$(whiptail --title "Credenciales SQL" --inputbox "Usuario SQL:" 10 72 "${DB_USER:-}" 3>&1 1>&2 2>&3) || return 1
-        pass=$(whiptail --title "Credenciales SQL" --passwordbox "Contraseña SQL (no se mostrará):" 10 72 3>&1 1>&2 2>&3) || return 1
+        user=$(whiptail --title "SQL credentials" --inputbox "SQL user:" 10 72 "${DB_USER:-}" 3>&1 1>&2 2>&3) || return 1
+        pass=$(whiptail --title "SQL credentials" --passwordbox "SQL password (will not be displayed):" 10 72 3>&1 1>&2 2>&3) || return 1
         if [[ -z "$user" || -z "$pass" ]]; then
-            whiptail --title "Datos incompletos" --msgbox "El usuario y la contraseña son obligatorios. Vuelve a introducirlos." 9 72
+            whiptail --title "Incomplete information" --msgbox "The user and password are required. Enter them again." 9 72
             continue
         fi
         DB_HOST="localhost"; DB_USER="$user"; DB_PASS="$pass"
@@ -685,10 +691,10 @@ recuperar_credenciales_legacy() {
 
 pedir_credenciales_menu() {
     local user pass
-    user=$(whiptail --title "Credenciales SQL" --inputbox "Usuario SQL:" 10 72 "${DB_USER:-}" 3>&1 1>&2 2>&3) || return 1
-    pass=$(whiptail --title "Credenciales SQL" --passwordbox "Contraseña SQL (no se mostrará):" 10 72 3>&1 1>&2 2>&3) || return 1
+    user=$(whiptail --title "SQL credentials" --inputbox "SQL user:" 10 72 "${DB_USER:-}" 3>&1 1>&2 2>&3) || return 1
+    pass=$(whiptail --title "SQL credentials" --passwordbox "SQL password (will not be displayed):" 10 72 3>&1 1>&2 2>&3) || return 1
     if [[ -z "$user" || -z "$pass" ]]; then
-        whiptail --title "Datos incompletos" --msgbox "El usuario y la contraseña son obligatorios." 8 72
+        whiptail --title "Incomplete information" --msgbox "The user and password are required." 8 72
         return 1
     fi
     DB_USER="$user"
@@ -698,11 +704,11 @@ pedir_credenciales_menu() {
 }
 
 modo_menu() {
-    [[ $EUID -ne 0 ]] && err "Permisos insuficientes. Ejecuta el instalador como administrador: sudo bash $0."
-    command -v whiptail >/dev/null 2>&1 || err "Falta Whiptail. Instálalo con: apt install whiptail."
+    [[ $EUID -ne 0 ]] && err "Insufficient permissions. Run the installer as administrator: sudo bash $0."
+    command -v whiptail >/dev/null 2>&1 || err "Whiptail is missing. Install it with: apt install whiptail."
 
-    local choice had_install=0
-    # Cargar configuración anterior solo para recuperar las credenciales y rutas.
+    local choice action had_install=0 needs_credentials=1
+    # Load previous configuration only to recover credentials and paths.
     if [[ -r "$CONF_DEST" ]]; then
         . "$CONF_DEST" 2>/dev/null
         had_install=1
@@ -710,68 +716,76 @@ modo_menu() {
         had_install=1
     fi
 
-    choice=$(whiptail --title "Actualizador de IP $PROGRAM_VERSION" --menu "Selecciona la operación que deseas realizar:" 17 78 4 \
-        "actualizar" "Actualizar desde una versión anterior (reinstalar)" \
-        "instalar" "Instalar desde cero" \
-        "borrar" "Borrar la instalación existente (sin reinstalar)" \
-        "salir" "Salir sin realizar cambios" 3>&1 1>&2 2>&3) || exit 0
+    choice=$(whiptail --title "IP updater $PROGRAM_VERSION" --menu "Select the operation you want to perform:" 17 78 3 \
+        "install" "Install" \
+        "remove" "Remove the existing installation (do not reinstall)" \
+        "exit" "Exit without making changes" 3>&1 1>&2 2>&3) || exit 0
 
     case "$choice" in
-        salir) exit 0 ;;
-        borrar)
+        exit) exit 0 ;;
+        remove)
             if [[ $had_install -eq 0 ]]; then
-                whiptail --title "No hay instalación" --msgbox "No se ha detectado una instalación del actualizador que se pueda borrar." 8 72
+                whiptail --title "No installation found" --msgbox "No updater installation was detected that can be removed." 8 72
                 exit 0
             fi
-            whiptail --title "Confirmar eliminación" --yesno "Se eliminará el actualizador y su configuración. Las copias de seguridad de WordPress y Moodle se conservarán.\n\n¿Quieres continuar?" 12 76 || exit 0
+            whiptail --title "Confirm removal" --yesno "The updater and its configuration will be removed. WordPress and Moodle backups will be preserved.\n\nDo you want to continue?" 12 76 || exit 0
             modo_desinstalar
             exit 0
             ;;
-        actualizar)
-            if [[ $had_install -eq 0 ]]; then
-                whiptail --title "No existe una versión anterior" --msgbox "No se ha encontrado una configuración anterior válida. Elige 'Instalar desde cero'." 9 72
-                exit 1
-            fi
-            if [[ ! -r "$CONF_DEST" || -z "$DB_USER" || -z "$DB_PASS" ]]; then
-                if recuperar_credenciales_legacy; then
-                    whiptail --title "Credenciales recuperadas" --msgbox "Se han recuperado credenciales del script de servicio de la versión anterior. Se validarán contra MariaDB local antes de retirar la instalación existente." 10 76
-                else
-                    whiptail --title "Credenciales no recuperables" --msgbox "No se encontraron credenciales completas en la configuración ni en el script anterior. Introduce las credenciales actuales de MariaDB para continuar." 10 76
-                    pedir_credenciales_menu || exit 1
-                fi
-            fi
-            if [[ -z "$DB_USER" || -z "$DB_PASS" ]]; then
-                whiptail --title "Credenciales no disponibles" --msgbox "No se pudieron obtener credenciales SQL. No se modificará la instalación existente." 9 72
-                exit 1
-            fi
-            if [[ "${DB_HOST:-localhost}" != "localhost" ]]; then
-                whiptail --title "Configuración SQL corregida" --msgbox "La configuración anterior indicaba '${DB_HOST}' como servidor SQL. El laboratorio académico utiliza obligatoriamente localhost. Se conservará una copia de seguridad del archivo anterior antes de continuar." 12 76
-                cp -a "$CONF_DEST" "$CONF_DEST.pre-v15.$(date +%Y%m%d%H%M%S)" || exit 1
-                chmod 600 "$CONF_DEST.pre-v15."* 2>/dev/null
-                DB_HOST="localhost"
-                sed -i 's/^DB_HOST=.*/DB_HOST="localhost"/' "$CONF_DEST"
-                chmod 600 "$CONF_DEST"
-            else
-                DB_HOST="localhost"
-            fi
-            # Validar antes de borrar: si la contraseña falla, se puede corregir sin perder la versión existente.
-            validar_credenciales_menu || exit 1
-            whiptail --title "Reinstalación" --yesno "Se eliminará la versión anterior y se instalará de nuevo usando las credenciales SQL validadas. Las copias de seguridad se conservarán.\n\n¿Continuar?" 12 76 || exit 0
-            REINSTALL_AFTER_UNINSTALL=1
-            modo_desinstalar
-            REINSTALL_AFTER_UNINSTALL=0
-            MODE="instalar"
-            ERRTAG="instalar_update_ip_webapp"
-            ;;
-        instalar)
+        install)
             if [[ $had_install -eq 1 ]]; then
-                whiptail --title "Ya existe una instalación" --msgbox "Se ha detectado una instalación anterior. Para sustituirla usando sus credenciales, selecciona 'Actualizar desde una versión anterior'. Para una instalación desde cero, primero utiliza 'Borrar la instalación existente'." 12 76
-                exit 1
+                action=$(whiptail --title "Existing installation detected" --menu "Choose how to continue:" 14 78 3 \
+                    "update" "Update, keeping credentials and backups" \
+                    "reinstall" "Remove the updater and perform a clean install" \
+                    "cancel" "Cancel without making changes" 3>&1 1>&2 2>&3) || exit 0
+                case "$action" in
+                    cancel) exit 0 ;;
+                    update)
+                        if [[ ! -r "$CONF_DEST" || -z "$DB_USER" || -z "$DB_PASS" ]]; then
+                            if recuperar_credenciales_legacy; then
+                                whiptail --title "Credentials recovered" --msgbox "Credentials were recovered from the previous version's service. They will be validated against local MariaDB before removing the existing installation." 10 76
+                            else
+                                whiptail --title "Credentials could not be recovered" --msgbox "Complete SQL credentials were not found. Enter the current MariaDB credentials to continue." 10 76
+                                pedir_credenciales_menu || exit 1
+                            fi
+                        fi
+                        if [[ -z "$DB_USER" || -z "$DB_PASS" ]]; then
+                            whiptail --title "Credentials unavailable" --msgbox "Could not obtain SQL credentials. The existing installation will not be modified." 9 72
+                            exit 1
+                        fi
+                        if [[ "${DB_HOST:-localhost}" != "localhost" ]]; then
+                            whiptail --title "SQL configuration corrected" --msgbox "The previous configuration specified '${DB_HOST}' as the SQL server. This lab requires localhost. A copy of the previous file will be retained before continuing." 12 76
+                            cp -a "$CONF_DEST" "$CONF_DEST.pre-v18.$(date +%Y%m%d%H%M%S)" || exit 1
+                            chmod 600 "$CONF_DEST.pre-v18."* 2>/dev/null
+                            DB_HOST="localhost"
+                            sed -i 's/^DB_HOST=.*/DB_HOST="localhost"/' "$CONF_DEST"
+                            chmod 600 "$CONF_DEST"
+                        else
+                            DB_HOST="localhost"
+                        fi
+                        validar_credenciales_menu || exit 1
+                        whiptail --title "Confirm updater update" --yesno "The updater will be replaced, keeping the validated SQL credentials and backups.\n\nContinue?" 12 76 || exit 0
+                        REINSTALL_AFTER_UNINSTALL=1
+                        modo_desinstalar
+                        REINSTALL_AFTER_UNINSTALL=0
+                        needs_credentials=0
+                        ;;
+                    reinstall)
+                        whiptail --title "Confirm clean installation" --yesno "The updater and its configuration will be removed. WordPress/Moodle, their databases, and backups will be preserved. You will then be asked for fresh SQL credentials.\n\nContinue?" 13 76 || exit 0
+                        REINSTALL_AFTER_UNINSTALL=1
+                        modo_desinstalar
+                        REINSTALL_AFTER_UNINSTALL=0
+                        DB_USER=""; DB_PASS=""; DB_HOST="localhost"
+                        ;;
+                    *) err "The selected menu option is invalid." ;;
+                esac
             fi
-            pedir_credenciales_menu || exit 0
-            validar_credenciales_menu || exit 1
+            if [[ $needs_credentials -eq 1 ]]; then
+                pedir_credenciales_menu || exit 0
+                validar_credenciales_menu || exit 1
+            fi
             ;;
-        *) err "La opción seleccionada en el menú no es válida." ;;
+        *) err "The option selected in the menu is invalid." ;;
     esac
     MODE="instalar"
     ERRTAG="instalar_update_ip_webapp"
@@ -779,42 +793,42 @@ modo_menu() {
 case "$MODE" in
     menu)         modo_menu ;;
     ayuda)        modo_ayuda; exit 0 ;;
-    ayuda-error)  echo "Opción no reconocida: $BAD" >&2; echo >&2; modo_ayuda >&2; exit 1 ;;
+    ayuda-error)  echo "Unrecognized option: $BAD" >&2; echo >&2; modo_ayuda >&2; exit 1 ;;
     diagnostico)  modo_diagnostico ;;
     actualizar)   modo_actualizar ;;
     desinstalar)  modo_desinstalar ;;
 esac
 
 # ======================================================================================
-#  INSTALACIÓN (modo por defecto)
+#  INSTALLATION (default mode)
 # ======================================================================================
-[[ $EUID -ne 0 ]] && err "Ejecuta el instalador como root: 'su -' y después bash $0 (o sudo bash $0)"
+[[ $EUID -ne 0 ]] && err "Run the installer as root: 'su -' and then bash $0 (or sudo bash $0)"
 
-# ---- Comprobaciones previas -------------------------------------------------
+# ---- Preflight checks -------------------------------------------------
 DB_HOST="localhost"
 if [[ -z "$DB_USER" || -z "$DB_PASS" ]]; then
-    err "Faltan las credenciales SQL. Ejecuta el instalador desde el menú interactivo."
+    err "SQL credentials are missing. Run the installer through the interactive menu."
 fi
 
 DBCLI=$(command -v mariadb || command -v mysql)
-[[ -n "$DBCLI" ]] || err "No se encuentra el cliente de base de datos (apt install mariadb-client)."
-command -v ip >/dev/null 2>&1 || err "Falta el comando 'ip' (apt install iproute2)."
-command -v systemctl >/dev/null 2>&1 || err "Este instalador necesita systemd."
+[[ -n "$DBCLI" ]] || err "The database client was not found (apt install mariadb-client)."
+command -v ip >/dev/null 2>&1 || err "The 'ip' command is missing (apt install iproute2)."
+command -v systemctl >/dev/null 2>&1 || err "This installer requires systemd."
 
-DB_CNF=$(mktemp /run/update-ip-webapp-installer.XXXXXX) || err "No se pudo crear el fichero temporal de credenciales SQL."
+DB_CNF=$(mktemp /run/update-ip-webapp-installer.XXXXXX) || err "Could not create the temporary SQL credentials file."
 trap 'rm -f "$DB_CNF"' EXIT
-write_mysql_defaults "$DB_CNF" "$DB_HOST" "$DB_USER" "$DB_PASS" || err "No se pudo proteger el fichero temporal de credenciales SQL."
+write_mysql_defaults "$DB_CNF" "$DB_HOST" "$DB_USER" "$DB_PASS" || err "Could not secure the temporary SQL credentials file."
 dbq() { "$DBCLI" --defaults-extra-file="$DB_CNF" "$@"; }
 
 dbq -e "SELECT 1" >/dev/null 2>&1 \
-    || err "Credenciales SQL erróneas o servidor inaccesible. Revisa el servidor '$DB_HOST', el usuario '$DB_USER', la contraseña y que MariaDB/MySQL esté iniciado. Vuelve al menú y reintenta."
+    || err "SQL credentials are invalid or the server is unreachable. Check server '$DB_HOST', user '$DB_USER', password, and whether MariaDB/MySQL is running. Return to the menu and retry."
 dbq -N -B -e "SELECT REGEXP_REPLACE('a','a','b')" >/dev/null 2>&1 \
-    || err "El servidor SQL no soporta REGEXP_REPLACE (hace falta MariaDB 10.0.5+ o MySQL 8)."
+    || err "The SQL server does not support REGEXP_REPLACE (MariaDB 10.0.5+ or MySQL 8 is required)."
 
-# ---- Localización de WordPress y Moodle --------------------------------------
-# Si no están en la ruta indicada arriba, se buscan en las ubicaciones habituales
-# y, como último recurso, dentro de /var/www.
-find_app() { # $1 = fichero configurado, $2 = texto que debe contener, resto = candidatos
+# ---- WordPress and Moodle discovery --------------------------------------
+# If they are not in the path shown above, search standard locations
+# and, as a final resort, within /var/www.
+find_app() { # $1 = configured file, $2 = text it must contain, rest = candidates
     local want="$1" pat="$2" c; shift 2
     for c in "$want" "$@"; do
         [[ -f "$c" ]] && grep -qF -- "$pat" "$c" && { echo "$c"; return 0; }
@@ -825,40 +839,40 @@ mapfile -t EXTRA_WP < <(find /var/www -maxdepth 3 -name wp-config.php 2>/dev/nul
 mapfile -t EXTRA_MO < <(find /var/www -maxdepth 3 -name config.php 2>/dev/null)
 FOUND=$(find_app "$WP_CONFIG" 'DB_NAME' /var/www/wordpress/wp-config.php \
         /var/www/html/wordpress/wp-config.php /var/www/html/wp-config.php "${EXTRA_WP[@]}")
-if [[ -n "$FOUND" && "$FOUND" != "$WP_CONFIG" ]]; then say "WordPress encontrado en $FOUND"; WP_CONFIG="$FOUND"; fi
+if [[ -n "$FOUND" && "$FOUND" != "$WP_CONFIG" ]]; then say "WordPress found at $FOUND"; WP_CONFIG="$FOUND"; fi
 FOUND=$(find_app "$MOODLE_CONFIG" '$CFG->wwwroot' /var/www/html/moodle/config.php \
         /var/www/moodle/config.php /var/www/html/config.php "${EXTRA_MO[@]}")
-if [[ -n "$FOUND" && "$FOUND" != "$MOODLE_CONFIG" ]]; then say "Moodle encontrado en $FOUND"; MOODLE_CONFIG="$FOUND"; fi
+if [[ -n "$FOUND" && "$FOUND" != "$MOODLE_CONFIG" ]]; then say "Moodle found at $FOUND"; MOODLE_CONFIG="$FOUND"; fi
 
-# WordPress y Moodle son opcionales: se omite el que no exista
+# WordPress and Moodle are optional: skip any one that does not exist
 HAS_WP=0;     [[ -f "$WP_CONFIG" ]]     && HAS_WP=1
 HAS_MOODLE=0; [[ -f "$MOODLE_CONFIG" ]] && HAS_MOODLE=1
 if [[ $HAS_WP -eq 1 ]] && ! dbq "$WP_DB_NAME" -e "SELECT 1" >/dev/null 2>&1; then
-    say "Aviso: no se puede acceder a la base de datos '$WP_DB_NAME'; se omite WordPress."
+    say "Warning: cannot access database '$WP_DB_NAME'; skipping WordPress."
     HAS_WP=0
 fi
 if [[ $HAS_MOODLE -eq 1 ]] && ! dbq "$MOODLE_DB_NAME" -e "SELECT 1" >/dev/null 2>&1; then
-    say "Aviso: el usuario SQL no accede a '$MOODLE_DB_NAME'; de Moodle solo se actualizará config.php."
+    say "Warning: the SQL user cannot access '$MOODLE_DB_NAME'; only Moodle config.php will be updated."
 fi
 if [[ $HAS_WP -eq 0 && $HAS_MOODLE -eq 0 ]]; then
-    err "No se encontró WordPress ni Moodle (busqué en /var/www). Mira dónde están con: find /var/www -name wp-config.php -o -name config.php   y corrige WP_CONFIG / MOODLE_CONFIG (líneas 20 y 23)."
+    err "Neither WordPress nor Moodle was found (searched in /var/www). Locate them with: find /var/www -name wp-config.php -o -name config.php   and correct WP_CONFIG / MOODLE_CONFIG (lines 20 and 23)."
 fi
 
-# IFACE="auto" detecta la interfaz activa en cada arranque. Si pones un nombre
-# que no existe, se vuelve a "auto".
+# IFACE="auto" detects the active interface at each boot. If you set a name
+# that does not exist, it falls back to "auto".
 if [[ "$IFACE" != "auto" && -n "$IFACE" ]] && ! ip link show dev "$IFACE" >/dev/null 2>&1; then
-    say "La interfaz $IFACE no existe; se usará detección automática"
+    say "Interface $IFACE does not exist; automatic detection will be used"
     IFACE="auto"
 fi
 [[ -z "$IFACE" ]] && IFACE="auto"
 
-mkdir -p "${BACKUP_DIR}" || err "No se pudo crear el directorio de backups ${BACKUP_DIR}"
+mkdir -p "${BACKUP_DIR}" || err "Could not create the backup directory ${BACKUP_DIR}"
 chmod 700 "${BACKUP_DIR}"
 
-# ---- Carpetas que va a crear el instalador ------------------------------------
-# Se anotan en el .conf para que el desinstalador las quite si quedan vacías y el
-# sistema quede exactamente como estaba. Si ya había una instalación previa, se
-# conserva lo que ella anotó (las carpetas ya existirían por su culpa).
+# ---- Folders that the installer will create ------------------------------------
+# Record them in the .conf file so the uninstaller removes them only if they remain
+# empty and the system returns to its previous state. If an earlier installation
+# existed, preserve what it recorded (those folders already existed because of it).
 CREATED_ISSUE_DIR=0;     [[ -d "$(dirname "$ISSUE_DEST")" ]] || CREATED_ISSUE_DIR=1
 CREATED_AUTOSTART_DIR=0; [[ -d "$AUTOSTART_DIR" ]]          || CREATED_AUTOSTART_DIR=1
 INSTALLED_VERSION="$PROGRAM_VERSION"
@@ -867,8 +881,8 @@ if [[ -r "$CONF_DEST" ]]; then
     [[ "$(. "$CONF_DEST" 2>/dev/null; echo "${CREATED_AUTOSTART_DIR:-0}")" == 1 ]] && CREATED_AUTOSTART_DIR=1
 fi
 
-# ---- Configuración (contiene la contraseña: solo root) ----------------------
-say "Escribiendo $CONF_DEST"
+# ---- Configuration (contains the password: root only) ----------------------
+say "Writing $CONF_DEST"
 (
     umask 077
     : > "$CONF_DEST"
@@ -880,47 +894,54 @@ say "Escribiendo $CONF_DEST"
              PROGRAM_DEST INSTALLED_VERSION; do
         printf '%s=%q\n' "$v" "${!v}" >> "$CONF_DEST"
     done
-) || err "No se pudo escribir $CONF_DEST"
+) || err "Could not write $CONF_DEST"
 chmod 600 "$CONF_DEST"
 
-# ---- Programa que se ejecuta en cada arranque / cambio de red ---------------
-say "Escribiendo $SCRIPT_DEST"
+# ---- Program run at each boot / network change ---------------
+say "Writing $SCRIPT_DEST"
 cat > "$SCRIPT_DEST" <<'RUNTIME_EOF'
 #!/bin/bash
-# update_ip_webapp.sh - actualiza la IP en WordPress y Moodle (generado por el instalador)
+# update_ip_webapp.sh - updates the IP in WordPress and Moodle (generated by the installer)
 CONF="/etc/update-ip-webapp.conf"
 STATE_DIR="/var/lib/update-ip-webapp"
 WP_OK=0; MOODLE_OK=0; WPP=""
 IPV4_RE='^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$'
 
-[ -r "$CONF" ] || { echo "[ERROR] update_ip_webapp: falta $CONF" >&2; exit 1; }
+[ -r "$CONF" ] || { echo "[ERROR] update_ip_webapp: missing $CONF" >&2; exit 1; }
 . "$CONF"
 
-# Modo silencioso: los avisos van solo al journal; los errores, a stderr
+# Silent mode: warnings go only to the journal; errors go to stderr
 log() { logger -t update-ip-webapp -- "$*" 2>/dev/null; return 0; }
 err() { logger -t update-ip-webapp -p user.err -- "$*" 2>/dev/null; echo "[ERROR] update_ip_webapp: $*" >&2; exit 1; }
+prune_expired_backups() {
+    [[ -d "$BACKUP_DIR" ]] || return 0
+    find "$BACKUP_DIR" -type f -regextype posix-extended \
+        -regex '.*/[^/]+_[0-9]{8}-[0-9]{6}\.(bak|sql|php)' \
+        -mmin +20160 -delete || err "Could not remove expired backups from $BACKUP_DIR"
+}
 
 exec 9>/run/update-ip-webapp.lock
 flock -n 9 || exit 0
+prune_expired_backups
 
 DBCLI=$(command -v mariadb || command -v mysql)
 DBDUMP=$(command -v mariadb-dump || command -v mysqldump)
-[ -n "$DBCLI" ] || err "no se encuentra el cliente de base de datos"
+[ -n "$DBCLI" ] || err "database client not found"
 mysql_opt_quote() {
     local v="$1"
     v=${v//\\/\\\\}; v=${v//\"/\\\"}
     v=${v//$'\n'/\\n}; v=${v//$'\r'/\\r}
     printf '"%s"' "$v"
 }
-DB_CNF=$(mktemp /run/update-ip-webapp-db.XXXXXX) || err "no se pudo crear el fichero temporal de credenciales SQL"
+DB_CNF=$(mktemp /run/update-ip-webapp-db.XXXXXX) || err "could not create temporary SQL credentials file"
 trap 'rm -f "$DB_CNF"' EXIT
 { printf '[client]\n'; printf 'host=%s\n' "$(mysql_opt_quote "$DB_HOST")";
-  printf 'user=%s\n' "$(mysql_opt_quote "$DB_USER")"; printf 'password=%s\n' "$(mysql_opt_quote "$DB_PASS")"; } > "$DB_CNF" || err "no se pudo escribir el fichero temporal SQL"
-chmod 600 "$DB_CNF" || err "no se pudieron proteger las credenciales SQL"
+  printf 'user=%s\n' "$(mysql_opt_quote "$DB_USER")"; printf 'password=%s\n' "$(mysql_opt_quote "$DB_PASS")"; } > "$DB_CNF" || err "could not write temporary SQL file"
+chmod 600 "$DB_CNF" || err "could not secure the SQL credentials"
 
 sql() { "$DBCLI" --defaults-extra-file="$DB_CNF" -N -B "$@"; }
 
-# ---- Red: IP real por DHCP (descarta APIPA 169.254.x.x y loopback) ----------
+# ---- Network: actual DHCP IP (excludes APIPA 169.254.x.x and loopback) ----------
 iface_ip() {
     ip -4 -o addr show dev "$1" scope global 2>/dev/null \
         | sed -nE 's/.* inet ([0-9.]+)\/.*/\1/p' | grep -vE '^(127\.|169\.254\.)' | head -1
@@ -934,9 +955,9 @@ wait_ip() {
         if [ -n "$IFACE" ] && [ "$IFACE" != "auto" ] && ip link show dev "$IFACE" >/dev/null 2>&1; then
             dev="$IFACE"
         else
-            # Con varias tarjetas (p. ej. puente + "solo anfitrión" de VirtualBox) se espera
-            # a la que tiene salida (ruta por defecto). Solo pasada la mitad del plazo se
-            # acepta cualquier otra con IP, por si la red no tiene puerta de enlace.
+            # With multiple adapters (for example, bridged and VirtualBox host-only), wait
+            # for the one with outbound access (default route). Only after half the timeout
+            # does it accept any other adapter with an IP, in case the network has no gateway.
             dev=$(route_iface)
             if [ -z "$dev" ] && [ "$t" -ge "$grace" ]; then dev=$(any_iface); fi
         fi
@@ -949,7 +970,7 @@ wait_ip() {
     return 1
 }
 
-# ---- Base de datos ----------------------------------------------------------
+# ---- Database ----------------------------------------------------------
 wait_db() {
     local t=0
     while [ "$t" -lt "$DB_TIMEOUT" ]; do
@@ -961,58 +982,58 @@ wait_db() {
 db_exists()    { sql -e "SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='$1'" 2>/dev/null | grep -q 1; }
 table_exists() { sql "$1" -e "SELECT 1 FROM $2 LIMIT 1" >/dev/null 2>&1; }
 
-# ---- Utilidades de hosts / URLs ---------------------------------------------
+# ---- Host / URL utilities ---------------------------------------------
 url_host() { grep -oE "https?://[^/:'\" ;?#)]+" <<<"$1" | head -1 | sed -E 's#^https?://##'; }
 host_re()  { local h="$1"; echo "${h//./[.]}"; }
-# Devuelve (por stdout) el host si se puede sustituir por la IP actual: una IP válida
-# o localhost (o cualquiera con FORCE_ANY_HOST=yes). Con "warn" avisa en el journal
-# cuando el host principal del sitio no es sustituible.
-consider_host() { # $1 = host, $2 = "warn" (opcional)
+# Returns (via stdout) the host if it can be replaced with the current IP: a valid IP
+# or localhost (or any host with FORCE_ANY_HOST=yes). With "warn", it writes to the
+# journal when the site's main host cannot be replaced.
+consider_host() { # $1 = host, $2 = "warn" (optional)
     local h="$1"
     { [ -n "$h" ] && [ "$h" != "$NEW_IP" ]; } || return 0
     if [ "$h" = "localhost" ] || grep -qE "$IPV4_RE" <<<"$h" || [ "$FORCE_ANY_HOST" = "yes" ]; then
         echo "$h"
     elif [ "$2" = "warn" ]; then
-        log "host '$h' no es una IP ni localhost; no se toca (FORCE_ANY_HOST=yes para forzarlo)"
+        log "host '$h' is neither an IP nor localhost; leaving it unchanged (set FORCE_ANY_HOST=yes to force it)"
     fi
     return 0
 }
 
-# Reemplaza //HOST_VIEJO por //IP_NUEVA en tabla.columna (respeta fronteras de IP y
-# no toca datos serializados de PHP, cuya longitud de cadenas se rompería).
-# Imprime el número de filas modificadas.
-replace_col() { # db tabla columna host_viejo [condicion_extra]
+# Replaces //OLD_HOST with //NEW_IP in table.column (respects IP boundaries and
+# does not touch serialized PHP data, whose string lengths would be corrupted).
+# Prints the number of modified rows.
+replace_col() { # db table column old_host [extra_condition]
     local db="$1" tbl="$2" col="$3" old="$4" extra="${5:-}" hre
     hre=$(host_re "$old")
     sql "$db" -e "UPDATE $tbl SET $col = REGEXP_REPLACE($col, '//${hre}(?![0-9A-Za-z-])', '//${NEW_IP}')
                   WHERE $col LIKE '%//${old}%' AND $col NOT REGEXP '^(a|O|s):[0-9]+:' $extra;
                   SELECT ROW_COUNT();"
 }
-warn_serialized() { # db tabla columna host_viejo
+warn_serialized() { # db table column old_host
     local n
     n=$(sql "$1" -e "SELECT COUNT(*) FROM $2 WHERE $3 LIKE '%//$4%' AND $3 REGEXP '^(a|O|s):[0-9]+:'" 2>/dev/null)
-    [ -n "$n" ] && [ "$n" != "0" ] && log "$1.$2.$3: $n fila(s) con datos serializados contienen $4 y no se tocaron"
+    [ -n "$n" ] && [ "$n" != "0" ] && log "$1.$2.$3: $n row(s) with serialized data contain $4 and were not touched"
     return 0
 }
-# IPs que aparecen en URLs (//a.b.c.d) dentro de una columna
-scan_ips() { # db tabla columna
+# IPs that appear in URLs (//a.b.c.d) within a column
+scan_ips() { # db table column
     sql "$1" -e "SELECT DISTINCT REGEXP_SUBSTR($3, '//[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+') FROM $2
                  WHERE $3 REGEXP '//[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+'" 2>/dev/null \
         | grep -E '^//[0-9]' | sed 's#^//##'
 }
 
-# ---- Copias de seguridad ----------------------------------------------------
+# ---- Backups ----------------------------------------------------
 TS=$(date +%Y%m%d-%H%M%S)
 prune_backups() { ls -1t $BACKUP_DIR/$1 2>/dev/null | tail -n +$((BACKUPS_TO_KEEP + 1)) | xargs -r rm -f; }
-backup_file() { # fichero etiqueta extensión
+backup_file() { # file label extension
     cp -a "$1" "$BACKUP_DIR/${2}_$TS.$3" 2>/dev/null && prune_backups "${2}_*.$3"
 }
-rewrite_file() { # reescribe $1 con el contenido de $2 conservando propietario y permisos
+rewrite_file() { # rewrites $1 with $2's contents while preserving owner and permissions
     cat "$2" > "$1"; rm -f "$2"
 }
 
 # ---- WordPress --------------------------------------------------------------
-wp_old_hosts() { # $1 = prefijo de tablas, $2 = nº de pasada (solo avisa en la 1ª)
+wp_old_hosts() { # $1 = table prefix, $2 = pass number (warn only on the 1st)
     local p="$1" v h w=warn
     [ "$2" = 1 ] || w=""
     {
@@ -1033,7 +1054,7 @@ update_wordpress() {
     fi
     WPP="$p"; WP_OK=1
 
-    # Se repite hasta 5 veces por si una misma fila contiene varias IPs distintas
+    # Repeat up to 5 times in case one row contains multiple different IPs
     for pass in 1 2 3 4 5; do
         olds=$(wp_old_hosts "$p" "$pass")
         [ -n "$olds" ] || break
@@ -1053,7 +1074,7 @@ update_wordpress() {
                         "${p}postmeta meta_value"; do
                 set -- $spec
                 tbl=$1; col=$2; shift 2
-                n=$(replace_col "$WP_DB_NAME" "$tbl" "$col" "$old" "$*") || { rc=1; log "WordPress: falló la actualización de $tbl.$col"; n=0; }
+                n=$(replace_col "$WP_DB_NAME" "$tbl" "$col" "$old" "$*") || { rc=1; log "WordPress: failed to update $tbl.$col"; n=0; }
                 total=$((total + ${n:-0}))
                 warn_serialized "$WP_DB_NAME" "$tbl" "$col" "$old"
             done
@@ -1061,7 +1082,7 @@ update_wordpress() {
         [ "$total" -eq 0 ] && break
     done
 
-    # wp-config.php: solo si WP_HOME / WP_SITEURL están definidas
+    # wp-config.php: only if WP_HOME / WP_SITEURL are defined
     if grep -qE "define\([[:space:]]*['\"](WP_HOME|WP_SITEURL)['\"]" "$WP_CONFIG"; then
         for old in $(grep -E "define\([[:space:]]*['\"](WP_HOME|WP_SITEURL)['\"]" "$WP_CONFIG" \
                      | grep -oE "https?://[^/:'\" ;?#)]+" | sed -E 's#^https?://##' | sort -u); do
@@ -1078,7 +1099,7 @@ update_wordpress() {
 }
 
 # ---- Moodle -----------------------------------------------------------------
-moodle_old_hosts() { # $1 = prefijo de tablas, $2 = 1 si la BD es usable, $3 = nº de pasada
+moodle_old_hosts() { # $1 = table prefix, $2 = 1 if DB is usable, $3 = pass number
     local mp="$1" line v h w=warn
     [ "$3" = 1 ] || w=""
     {
@@ -1107,7 +1128,7 @@ update_moodle() {
         for old in $olds; do
             if [ "$backed" = 0 ]; then backup_file "$MOODLE_CONFIG" moodle_config php; backed=1; fi
             log "Moodle: $old -> $NEW_IP"
-            # config.php: $CFG->wwwroot (aunque en la BD no exista wwwroot)
+            # config.php: $CFG->wwwroot (even if wwwroot does not exist in the DB)
             if grep -E '^\$CFG->wwwroot' "$MOODLE_CONFIG" | grep -qE "//$(host_re "$old")([^0-9A-Za-z-])"; then
                 hre=$(host_re "$old"); tmp=$(mktemp)
                 sed -E "/^\\\$CFG->wwwroot/ s#//${hre}([^0-9A-Za-z-])#//${NEW_IP}\1#" "$MOODLE_CONFIG" > "$tmp" \
@@ -1115,7 +1136,7 @@ update_moodle() {
                 rm -f "$tmp"
                 total=$((total + 1))
             fi
-            # Base de datos
+            # Database
             if [ "$dbok" = 1 ]; then
                 for spec in "${mp}config value AND name='wwwroot'" \
                             "${mp}config_plugins value" \
@@ -1123,12 +1144,12 @@ update_moodle() {
                     set -- $spec
                     tbl=$1; col=$2; shift 2
                     table_exists "$MOODLE_DB_NAME" "$tbl" || continue
-                    n=$(replace_col "$MOODLE_DB_NAME" "$tbl" "$col" "$old" "$*") || { rc=1; log "Moodle: falló la actualización de $tbl.$col"; n=0; }
+                    n=$(replace_col "$MOODLE_DB_NAME" "$tbl" "$col" "$old" "$*") || { rc=1; log "Moodle: failed to update $tbl.$col"; n=0; }
                     total=$((total + ${n:-0}))
                     warn_serialized "$MOODLE_DB_NAME" "$tbl" "$col" "$old"
                 done
             fi
-            # Si dbhost apuntaba a la IP antigua, vuelve a DB_HOST
+            # If dbhost pointed to the old IP, restore DB_HOST
             dbh=$(sed -nE "s/^\\\$CFG->dbhost[[:space:]]*=[[:space:]]*['\"]([^'\"]*)['\"].*/\1/p" "$MOODLE_CONFIG" | head -1)
             if [ -n "$dbh" ] && [ "$dbh" != "$DB_HOST" ] && { [ "$dbh" = "$old" ] || grep -qE "$IPV4_RE" <<<"$dbh"; }; then
                 [ "$backed" = 0 ] && { backup_file "$MOODLE_CONFIG" moodle_config php; backed=1; }
@@ -1144,7 +1165,7 @@ update_moodle() {
         [ "$total" -eq 0 ] && break
     done
 
-    # Aunque la IP no cambie, un dbhost con una IP vieja rompería la conexión
+    # Even if the IP does not change, dbhost with an old IP would break the connection
     dbh=$(sed -nE "s/^\\\$CFG->dbhost[[:space:]]*=[[:space:]]*['\"]([^'\"]*)['\"].*/\1/p" "$MOODLE_CONFIG" | head -1)
     if [ -n "$dbh" ] && [ "$dbh" != "$DB_HOST" ] && grep -qE "$IPV4_RE" <<<"$dbh"; then
         backup_file "$MOODLE_CONFIG" moodle_config php
@@ -1156,7 +1177,7 @@ update_moodle() {
         changed=$((changed + 1))
     fi
 
-    # Limpieza de caché solo si se modificó algo
+    # Cache cleanup only if something changed
     if [ "$changed" -gt 0 ]; then
         if [ -n "$MOODLE_DATA" ] && [ -d "$MOODLE_DATA" ]; then
             rm -rf "$MOODLE_DATA"/cache/* "$MOODLE_DATA"/localcache/* 2>/dev/null
@@ -1165,14 +1186,14 @@ update_moodle() {
         if command -v php >/dev/null 2>&1 && [ -f "$mdir/admin/cli/purge_caches.php" ] \
            && id -u www-data >/dev/null 2>&1; then
             runuser -u www-data -- php "$mdir/admin/cli/purge_caches.php" >/dev/null 2>&1 \
-                || log "Moodle: no se pudo purgar la caché con php (se limpió moodledata)."
+                || log "Moodle: could not purge the cache with php (moodledata was cleared)."
         fi
     fi
     return $rc
 }
 
-# Deduce las subrutas reales de las URLs (WordPress puede estar en la raíz o en una
-# carpeta) y las deja en un fichero que lee mostrar_ip.sh
+# Infers the actual URL subpaths (WordPress may be at the root or in a folder)
+# and stores them in a file read by mostrar_ip.sh
 subdir_of() { sed -E 's|^https?://[^/]+/?||; s|[?#].*$||; s|/+$||' <<<"$1"; }
 write_state() {
     local u line
@@ -1200,7 +1221,7 @@ write_state() {
 write_issue() {
     mkdir -p "$(dirname "$ISSUE_DEST")"
     {
-        echo "IP de la VM: $NEW_IP"
+        echo "VM IP: $NEW_IP"
         [ "$WP_OK" = 1 ]     && echo "WordPress: http://$NEW_IP/${WP_SUBDIR_NOW:+$WP_SUBDIR_NOW/}"
         [ "$MOODLE_OK" = 1 ] && echo "Moodle:    http://$NEW_IP/${MOODLE_SUBDIR_NOW:+$MOODLE_SUBDIR_NOW/}"
         echo
@@ -1209,10 +1230,10 @@ write_issue() {
     return 0
 }
 
-wait_ip || err "no se obtuvo una IP válida en ${DHCP_TIMEOUT}s (interfaz: ${IFACE})"
-wait_db || err "no se pudo conectar a la base de datos en ${DB_TIMEOUT}s; revisa DB_USER y DB_PASS en $CONF"
+wait_ip || err "no valid IP was obtained within ${DHCP_TIMEOUT}s (interface: ${IFACE})"
+wait_db || err "could not connect to the database within ${DB_TIMEOUT}s; check DB_USER and DB_PASS in $CONF"
 sql -e "SELECT REGEXP_REPLACE('a','a','b')" >/dev/null 2>&1 \
-    || err "el servidor SQL no soporta REGEXP_REPLACE (hace falta MariaDB 10.0.5+ o MySQL 8)"
+    || err "the SQL server does not support REGEXP_REPLACE (MariaDB 10.0.5+ or MySQL 8 is required)"
 
 rc=0
 update_wordpress || rc=1
@@ -1223,20 +1244,20 @@ exit $rc
 RUNTIME_EOF
 chmod 755 "$SCRIPT_DEST"
 
-# ---- Programa que muestra la IP (ventana en escritorio, texto en consola/SSH)
-say "Escribiendo $SHOWIP_DEST"
+# ---- Program that displays the IP (desktop window, console/SSH text)
+say "Writing $SHOWIP_DEST"
 BAKE_WP_SUBDIR="$WP_SUBDIR"; [[ "$BAKE_WP_SUBDIR" == "auto" ]] && BAKE_WP_SUBDIR=""
 {
     echo '#!/bin/bash'
     printf 'IFACE=%q\nWP_SUBDIR=%q\nMOODLE_SUBDIR=%q\nHAS_WP=%q\nHAS_MOODLE=%q\nSERVICE_NAME=%q\n' \
         "$IFACE" "$BAKE_WP_SUBDIR" "$MOODLE_SUBDIR" "$HAS_WP" "$HAS_MOODLE" "$SERVICE_NAME"
-    # Los valores reales (URL guardada en la BD / config.php) los deja el servicio aquí:
+    # The service stores the actual values (URL saved in DB / config.php) here:
     echo '[ -r /var/lib/update-ip-webapp/paths ] && . /var/lib/update-ip-webapp/paths'
     cat <<'SHOWIP_EOF'
-# mostrar_ip.sh - muestra la IP de la VM y las URLs de WordPress/Moodle
-#   mostrar_ip.sh            imprime el recuadro (consola / SSH)
-#   mostrar_ip.sh --pausa    espera al servicio, lo imprime y espera Enter (ventana)
-#   mostrar_ip.sh --ventana  lo abre en una ventana de terminal (escritorio)
+# mostrar_ip.sh - displays the VM IP and WordPress/Moodle URLs
+#   mostrar_ip.sh            prints the box (console / SSH)
+#   mostrar_ip.sh --pausa    waits for the service, prints it, and waits for Enter (window)
+#   mostrar_ip.sh --ventana  opens it in a terminal window (desktop)
 
 find_ip() {
     local dev="$IFACE"
@@ -1250,7 +1271,7 @@ find_ip() {
         | sed -nE 's/.* inet ([0-9.]+)\/.*/\1/p' | grep -vE '^(127\.|169\.254\.)' | head -1)
 }
 
-# Sincroniza con el servicio: espera mientras sigue actualizando la IP
+# Synchronize with the service: wait while it is still updating the IP
 espera_servicio() {
     local t=0 shown=0
     SERVICE_STATE=""
@@ -1258,7 +1279,7 @@ espera_servicio() {
     while [ "$t" -lt 300 ]; do
         SERVICE_STATE=$(systemctl is-active "$SERVICE_NAME" 2>/dev/null)
         [ "$SERVICE_STATE" = "activating" ] || break
-        if [ "$shown" = 0 ]; then echo "Actualizando la IP en WordPress y Moodle..."; shown=1; fi
+        if [ "$shown" = 0 ]; then echo "Updating the IP in WordPress and Moodle..."; shown=1; fi
         sleep 2; t=$((t + 2))
     done
     [ "$shown" = 1 ] && clear 2>/dev/null
@@ -1274,13 +1295,18 @@ mostrar() {
     done
     find_ip
 
-    lines+=("        Direccion IP de la VM" "")
-    lines+=("  Interfaz : ${SHOW_IFACE:-?}")
-    lines+=("  IP       : ${SHOW_IP:-sin IP}")
+    lines+=("        VM IP Address" "")
+    lines+=("  Interface: ${SHOW_IFACE:-?}")
+    lines+=("  IP       : ${SHOW_IP:-no IP}")
     if [ -n "$SHOW_IP" ]; then
         lines+=("")
         [ "$HAS_WP" = 1 ]     && lines+=("  WordPress: http://$SHOW_IP/${WP_SUBDIR:+$WP_SUBDIR/}")
         [ "$HAS_MOODLE" = 1 ] && lines+=("  Moodle   : http://$SHOW_IP/${MOODLE_SUBDIR:+$MOODLE_SUBDIR/}")
+        if [[ "${SHOW_CLIPBOARD_HINT:-0}" == 1 ]] && command -v VBoxControl >/dev/null 2>&1 \
+           && VBoxControl --version >/dev/null 2>&1; then
+            lines+=("")
+            lines+=("Enable bidirectional clipboard and copy this link.")
+        fi
     fi
     for l in "${lines[@]}"; do [ "${#l}" -gt "$w" ] && w=${#l}; done
     w=$((w + 3))
@@ -1292,21 +1318,22 @@ mostrar() {
 
 case "${1:-}" in
     --pausa)
+        SHOW_CLIPBOARD_HINT=1
         espera_servicio
         mostrar 60
         if [ "$SERVICE_STATE" = "failed" ]; then
             echo
-            echo "AVISO: el servicio de actualizacion ha fallado. Como root, ejecuta:"
+            echo "WARNING: the update service failed. As root, run:"
             echo "  journalctl -u $SERVICE_NAME --no-pager"
         fi
         echo
-        read -r -p "Pulsa Enter para cerrar..." _
+        read -r -p "Press Enter to close..." _
         ;;
     --ventana)
         if command -v xterm >/dev/null 2>&1; then
-            exec xterm -T "IP de la VM" -geometry 66x16 -e "$0" --pausa
+            exec xterm -T "VM IP" -geometry 66x16 -e "$0" --pausa
         elif command -v gnome-terminal >/dev/null 2>&1; then
-            exec gnome-terminal --title="IP de la VM" -- "$0" --pausa
+            exec gnome-terminal --title="VM IP" -- "$0" --pausa
         elif command -v x-terminal-emulator >/dev/null 2>&1; then
             exec x-terminal-emulator -e "$0" --pausa
         fi
@@ -1319,34 +1346,34 @@ SHOWIP_EOF
 } > "$SHOWIP_DEST"
 chmod 755 "$SHOWIP_DEST"
 
-# Comprueba el shebang y limpia CRLF en los scripts generados
+# Checks the shebang and removes CRLF from generated scripts
 for f in "$SCRIPT_DEST" "$SHOWIP_DEST"; do
     sed -i 's/\r$//' "$f"
-    [[ "$(head -1 "$f")" == "#!/bin/bash" ]] || err "$f no tiene el shebang #!/bin/bash"
+    [[ "$(head -1 "$f")" == "#!/bin/bash" ]] || err "$f does not have the #!/bin/bash shebang"
 done
 
-# ---- Copia de mantenimiento (sin credenciales SQL) -----------------------------
-# Permite usar después:  actualizador_de_IP --diagnostico | --actualizar | --desinstalar
-say "Instalando el programa en $PROGRAM_DEST"
+# ---- Maintenance copy (without SQL credentials) -----------------------------
+# Available later:  actualizador_de_IP --diagnostico | --actualizar | --desinstalar
+say "Installing the program at $PROGRAM_DEST"
 SELF=$(readlink -f "$0")
 if [[ "$SELF" != "$(readlink -f "$PROGRAM_DEST" 2>/dev/null)" ]]; then
     mkdir -p "$(dirname "$PROGRAM_DEST")"
     cp "$SELF" "$PROGRAM_DEST" \
-        && chmod 755 "$PROGRAM_DEST" || err "No se pudo instalar $PROGRAM_DEST"
+        && chmod 755 "$PROGRAM_DEST" || err "Could not install $PROGRAM_DEST"
 fi
 
-# ---- Aviso al iniciar sesión por SSH / consola ------------------------------
+# ---- Notice when starting an SSH or console session ------------------------------
 cat > "$PROFILE_DEST" <<EOF
-# Muestra la IP de la VM al iniciar sesión (shell interactivo con login)
+# Displays the VM IP at login (interactive login shell)
 case "\$-" in *i*) [ -x "$SHOWIP_DEST" ] && "$SHOWIP_DEST" ;; esac
 EOF
 chmod 644 "$PROFILE_DEST"
 
-# ---- Servicio systemd -------------------------------------------------------
+# ---- systemd service -------------------------------------------------------
 say "Escribiendo $SERVICE_DEST"
 cat > "$SERVICE_DEST" <<EOF
 [Unit]
-Description=Actualiza la IP de WordPress y Moodle
+Description=Updates the IP for WordPress and Moodle
 After=network-online.target mariadb.service mysql.service
 Wants=network-online.target
 
@@ -1362,8 +1389,8 @@ TimeoutStartSec=300
 WantedBy=multi-user.target
 EOF
 
-# ---- Hooks de red: relanzan el servicio cuando cambia la red -----------------
-# (con RemainAfterExit=yes hay que usar 'restart'; 'start' no haría nada)
+# ---- Network hooks: restart the service when the network changes -----------------
+# (with RemainAfterExit=yes, use 'restart'; 'start' would do nothing)
 TRIGGER="systemctl restart --no-block $SERVICE_NAME >/dev/null 2>&1 || true"
 write_hook() { mkdir -p "$(dirname "$1")" && printf '%s\n' "$2" > "$1" && chmod 755 "$1"; }
 
@@ -1371,32 +1398,32 @@ if [[ -d /etc/NetworkManager/dispatcher.d ]]; then
     write_hook "$HOOK_NM" "#!/bin/sh
 case \"\$2\" in up|dhcp4-change) $TRIGGER ;; esac
 exit 0"
-    say "Hook de NetworkManager instalado"
+    say "NetworkManager hook installed"
 fi
 if [[ -d /etc/network/if-up.d ]]; then
     write_hook "$HOOK_IFUPDOWN" "#!/bin/sh
 [ \"\$IFACE\" = \"lo\" ] && exit 0
 $TRIGGER
 exit 0"
-    say "Hook de ifupdown instalado"
+    say "ifupdown hook installed"
 fi
 if [[ -d /etc/networkd-dispatcher ]]; then
     write_hook "$HOOK_NETWORKD" "#!/bin/sh
 $TRIGGER
 exit 0"
-    say "Hook de networkd-dispatcher instalado"
+    say "networkd-dispatcher hook installed"
 fi
 
-# ---- Ventana con la IP al iniciar sesión gráfica (solo si hay escritorio) ----
+# ---- Window with the IP at graphical login (desktop environments only) ----
 if compgen -G "/usr/share/xsessions/*.desktop" >/dev/null 2>&1 \
    || compgen -G "/usr/share/wayland-sessions/*.desktop" >/dev/null 2>&1; then
-    say "Entorno de escritorio detectado: se instala la ventana de inicio"
+    say "Desktop environment detected: installing startup window"
     mkdir -p "$AUTOSTART_DIR"
     cat > "$AUTOSTART_DIR/mostrar-ip.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=IP de la VM
-Comment=Muestra la dirección IP de la máquina virtual
+Name=VM IP
+Comment=Displays the virtual machine IP address
 Exec=$SHOWIP_DEST --ventana
 Terminal=false
 X-GNOME-Autostart-enabled=true
@@ -1405,23 +1432,23 @@ EOF
     chmod 644 "$AUTOSTART_DIR/mostrar-ip.desktop"
     if ! command -v xterm >/dev/null 2>&1 && ! command -v gnome-terminal >/dev/null 2>&1 \
        && ! command -v x-terminal-emulator >/dev/null 2>&1; then
-        say "Aviso: no hay xterm ni otro terminal para la ventana de inicio (opcional: apt install xterm)."
+        say "Warning: xterm or another terminal is missing for the startup window (optional: apt install xterm)."
     fi
 else
-    say "Sin entorno de escritorio: la IP se mostrará en la consola y por SSH"
+    say "No desktop environment: the IP will be shown in the console and via SSH"
 fi
 
-# ---- Activar y ejecutar una vez ---------------------------------------------
-systemctl daemon-reload || err "systemctl daemon-reload falló"
-systemctl enable "$SERVICE_NAME" >/dev/null 2>&1 || err "No se pudo habilitar $SERVICE_NAME"
-"$SCRIPT_DEST" >/dev/null 2>&1 || err "La primera ejecución del actualizador falló. Revisa las credenciales y el registro: journalctl -t update-ip-webapp"
-# El diagnóstico se ejecuta siempre, pero su salida detallada queda únicamente en el informe privado.
+# ---- Enable and run once ---------------------------------------------
+systemctl daemon-reload || err "systemctl daemon-reload failed"
+systemctl enable "$SERVICE_NAME" >/dev/null 2>&1 || err "Could not enable $SERVICE_NAME"
+"$SCRIPT_DEST" >/dev/null 2>&1 || err "The updater's first run failed. Check the credentials and log: journalctl -t update-ip-webapp"
+# Diagnostics always run, but detailed output remains only in the private report.
 (modo_diagnostico) >/dev/null 2>&1
 DIAG_REPORT="/root/diagnostico_ip_webapp.txt"
-[[ -s "$DIAG_REPORT" ]] || err "La instalación terminó, pero no se pudo generar el informe de diagnóstico."
-if grep -Eq '^VEREDICTO: [1-9][0-9]* PROBLEMA' "$DIAG_REPORT"; then
+[[ -s "$DIAG_REPORT" ]] || err "Installation finished, but the diagnostic report could not be generated."
+if grep -Eq '^VERDICT: [1-9][0-9]* PROBLEM' "$DIAG_REPORT"; then
     FIRST_ISSUE=$(grep -m1 -E '^[0-9]+\)' "$DIAG_REPORT" | sed -E 's/^[0-9]+\) //')
-    err "Diagnóstico completado: se detectaron problemas. Primer hallazgo: ${FIRST_ISSUE:-consulta $DIAG_REPORT}. Informe: $DIAG_REPORT"
+    err "Diagnostics completed: problems were detected. First finding: ${FIRST_ISSUE:-see $DIAG_REPORT}. Report: $DIAG_REPORT"
 fi
-echo "[OK] Instalación completada correctamente. El actualizador está instalado y habilitado para el arranque. Reinicia el equipo para completar la puesta en marcha. Informe de diagnóstico: $DIAG_REPORT"
+echo "[OK] Installation completed successfully. The updater is installed and enabled at boot. Restart the machine to complete setup. Diagnostic report: $DIAG_REPORT"
 exit 0
