@@ -4,6 +4,7 @@
 # Last updated: 2026-11-26
 # Idea: José Luis Serrano
 # Author: Jorge Torres Cabrera
+# Feedback & reports to: jretcg@gmail.com
 # Developer: Copilot (development assistant)
 # AI used:
 # Claude Sonet 5.5
