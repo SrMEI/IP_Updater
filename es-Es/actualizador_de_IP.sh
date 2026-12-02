@@ -4,6 +4,7 @@
 # Última actualización: 2026-11-26
 # Idea: José Luis Serrano
 # Autor: Jorge Torres Cabrera
+# Feedback y reportes al correo: jretcg@gmail.com
 # Desarrollador: Copilot (asistente de desarrollo)
 # IA utilizada:
 # Claude Sonet 5.5
